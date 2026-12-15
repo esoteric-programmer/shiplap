@@ -1,18 +1,22 @@
 package otl
 
+import "math/bits"
+
 // GSUB lookup application.
 
 // applyLookupAll applies a lookup to the whole buffer.
-func (s *shaper) applyLookupAll(t *layoutTable, li int, mask uint32, value int) {
-	l := t.lookup(li)
+func (s *shaper) applyLookupAll(t *layoutTable, ref lookupRef) {
+	l := t.lookup(ref.index)
 	if l == nil || l.typ == 0 {
 		return
 	}
-	m := &matcher{s: s, flag: l.flag, filterSet: l.filterSet, mask: mask, ignoreZWNJ: t.gpos}
+	s.ref = ref
+	s.passLen = len(s.buf)
+	m := s.inputMatcher(t, l, ref)
 	if !t.gpos && l.typ == 8 {
 		for i := len(s.buf) - 1; i >= 0; i-- {
 			g := &s.buf[i]
-			if (mask != 0 && g.mask&mask == 0) || m.ignoredByFlag(g) {
+			if g.mask&ref.mask == 0 || m.ignoredByFlag(g) {
 				continue
 			}
 			for _, so := range l.subtables {
@@ -25,11 +29,11 @@ func (s *shaper) applyLookupAll(t *layoutTable, li int, mask uint32, value int) 
 	}
 	for i := 0; i < len(s.buf); {
 		g := &s.buf[i]
-		if (mask != 0 && g.mask&mask == 0) || m.ignoredByFlag(g) {
+		if g.mask&ref.mask == 0 || m.ignoredByFlag(g) {
 			i++
 			continue
 		}
-		next, ok := s.applyAt(t, l, m, i, value)
+		next, ok := s.applyAt(t, l, m, i)
 		if !ok {
 			i++
 			continue
@@ -43,7 +47,7 @@ func (s *shaper) applyLookupAll(t *layoutTable, li int, mask uint32, value int) 
 
 // applyAt applies the first matching subtable of a lookup at position i,
 // returning the position to continue at.
-func (s *shaper) applyAt(t *layoutTable, l *lookup, m *matcher, i, value int) (int, bool) {
+func (s *shaper) applyAt(t *layoutTable, l *lookup, m *matcher, i int) (int, bool) {
 	s.depth++
 	defer func() { s.depth-- }()
 	if s.depth > 16 {
@@ -55,7 +59,7 @@ func (s *shaper) applyAt(t *layoutTable, l *lookup, m *matcher, i, value int) (i
 		if t.gpos {
 			next, ok = s.applyGPOS(t, l, m, so, i)
 		} else {
-			next, ok = s.applyGSUB(t, l.typ, m, so, i, value)
+			next, ok = s.applyGSUB(t, l.typ, m, so, i)
 		}
 		if ok {
 			return next, true
@@ -64,7 +68,7 @@ func (s *shaper) applyAt(t *layoutTable, l *lookup, m *matcher, i, value int) (i
 	return 0, false
 }
 
-func (s *shaper) applyGSUB(t *layoutTable, typ uint16, m *matcher, so, i, value int) (int, bool) {
+func (s *shaper) applyGSUB(t *layoutTable, typ uint16, m *matcher, so, i int) (int, bool) {
 	d := t.d
 	g := s.buf[i].ID
 	switch typ {
@@ -100,6 +104,8 @@ func (s *shaper) applyGSUB(t *layoutTable, typ uint16, m *matcher, so, i, value 
 		}
 		set := so + int(d.u16(so+6+2*ci))
 		n := int(d.u16(set))
+		mask := s.ref.mask
+		value := int((mask & s.buf[i].mask) >> bits.TrailingZeros32(mask))
 		if value < 1 || value > n {
 			return 0, false
 		}
@@ -123,11 +129,19 @@ func (s *shaper) multiple(i int, d data, off, n int) int {
 	}
 	orig := s.buf[i]
 	if n == 0 {
-		// Deletion: the cluster goes to a neighbor.
-		if i+1 < len(s.buf) {
+		// Deletion (hb_buffer_t::delete_glyph): unless a neighbor shares
+		// the cluster, it is merged backward, or forward at the start.
+		c := s.buf[i].Cluster
+		switch {
+		case i+1 < len(s.buf) && s.buf[i+1].Cluster == c, i > 0 && s.buf[i-1].Cluster == c:
+		case i > 0:
+			if old := s.buf[i-1].Cluster; c < old {
+				for k := i; k > 0 && s.buf[k-1].Cluster == old; k-- {
+					s.buf[k-1].Cluster = c
+				}
+			}
+		case i+1 < len(s.buf):
 			s.mergeClusters(i, i+2)
-		} else if i > 0 {
-			s.mergeClusters(i-1, i+1)
 		}
 		s.buf = append(s.buf[:i], s.buf[i+1:]...)
 		return i
@@ -140,10 +154,13 @@ func (s *shaper) multiple(i int, d data, off, n int) int {
 			ng[k].cp = 0
 		}
 		ng[k].multiplied = true
-		ng[k].ligID = 0
-		ng[k].ligComp = uint8(k)
-		klass := orig.props
-		if klass&propLig != 0 {
+		ng[k].substituted = true
+		if orig.ligID == 0 {
+			// Components of a glyph attached to a ligature keep that.
+			ng[k].ligComp = uint8(k & 0x0f)
+		}
+		klass := uint8(0)
+		if orig.props&propLig != 0 {
 			klass = propBase
 		}
 		s.setProps(&ng[k], klass)
@@ -177,18 +194,31 @@ func (s *shaper) ligature(d data, m *matcher, so, i int) (int, bool) {
 // ligate replaces the glyphs at pos by a ligature glyph.
 func (s *shaper) ligate(pos []int, lig uint16) {
 	first, last := pos[0], pos[len(pos)-1]
-	isMarkLig := true
-	for _, p := range pos {
+	// As in HarfBuzz's ligate_input: a base or mark followed by marks
+	// keeps its ligature properties; other ligatures get a new ID.
+	isBaseLig := s.buf[first].props&propBase != 0
+	isMarkLig := s.buf[first].props&propMark != 0
+	for _, p := range pos[1:] {
 		if s.buf[p].props&propMark == 0 {
-			isMarkLig = false
+			isBaseLig, isMarkLig = false, false
 			break
 		}
 	}
+	isLig := !isBaseLig && !isMarkLig
+	numComps := func(g *Glyph) int {
+		if g.props&propLig != 0 && g.ligID != 0 && g.ligComps > 0 {
+			return int(g.ligComps)
+		}
+		return 1
+	}
+	total := 0
+	for _, p := range pos {
+		total += numComps(&s.buf[p])
+	}
 	var ligID uint8
-	klass := uint8(propLig)
-	if isMarkLig {
-		klass = propMark
-	} else {
+	klass := uint8(0)
+	if isLig {
+		klass = propLig
 		s.nextLigID++
 		if s.nextLigID == 0 {
 			s.nextLigID = 1
@@ -200,16 +230,10 @@ func (s *shaper) ligate(pos []int, lig uint16) {
 	for _, p := range pos {
 		isComponent[p] = true
 	}
-	numComps := func(g *Glyph) int {
-		if g.props&propLig != 0 && g.ligID != 0 && g.ligComps > 0 {
-			return int(g.ligComps)
-		}
-		return 1
-	}
-	// Marks between components belong to the component before them.
-	soFar, lastNum := 0, 0
-	lastLig := uint8(0)
-	for j := first; j <= last; j++ {
+	lastLig := s.buf[first].ligID
+	lastNum := numComps(&s.buf[first])
+	soFar := lastNum
+	for j := first + 1; j <= last; j++ {
 		g := &s.buf[j]
 		if isComponent[j] {
 			lastLig = g.ligID
@@ -217,7 +241,8 @@ func (s *shaper) ligate(pos []int, lig uint16) {
 			soFar += lastNum
 			continue
 		}
-		if !isMarkLig && g.props&propMark != 0 {
+		if isLig {
+			// Glyphs between components belong to the component before them.
 			comp := int(g.ligComp)
 			if comp == 0 {
 				comp = lastNum
@@ -240,10 +265,14 @@ func (s *shaper) ligate(pos []int, lig uint16) {
 	g := &s.buf[first]
 	g.ID = lig
 	g.cp = 0
-	g.ligID = ligID
-	g.ligComp = 0
-	g.ligComps = uint8(min(soFar, 15))
+	if isLig {
+		g.ligID = ligID
+		g.ligComp = 0
+		g.ligComps = uint8(min(total, 15))
+	}
 	g.multiplied = false
+	g.ligated = true
+	g.substituted = true
 	s.setProps(g, klass)
 	// Remove the other components.
 	out := s.buf[:first+1]
@@ -273,12 +302,12 @@ func (s *shaper) applyNested(t *layoutTable, pos []int, records data, roff, n in
 		if l == nil || l.typ == 0 {
 			continue
 		}
-		m := &matcher{s: s, flag: l.flag, filterSet: l.filterSet, ignoreZWNJ: t.gpos}
+		m := s.inputMatcher(t, l, s.ref)
 		if m.ignoredByFlag(&s.buf[p]) {
 			continue
 		}
 		before := len(s.buf)
-		if _, ok := s.applyAt(t, l, m, p, 1); !ok {
+		if _, ok := s.applyAt(t, l, m, p); !ok {
 			continue
 		}
 		delta := len(s.buf) - before
@@ -296,7 +325,7 @@ func (s *shaper) applyNested(t *layoutTable, pos []int, records data, roff, n in
 func (s *shaper) context(t *layoutTable, m *matcher, so, i int) (int, bool) {
 	d := t.d
 	g := s.buf[i].ID
-	cm := &matcher{s: s, flag: m.flag, filterSet: m.filterSet, ignoreZWNJ: true}
+	cm := m
 	switch d.u16(so) {
 	case 1:
 		ci := d.coverage(so+int(d.u16(so+2)), g)
@@ -357,7 +386,8 @@ func (s *shaper) context(t *layoutTable, m *matcher, so, i int) (int, bool) {
 func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool) {
 	d := t.d
 	g := s.buf[i].ID
-	cm := &matcher{s: s, flag: m.flag, filterSet: m.filterSet, ignoreZWNJ: true}
+	cm := m
+	xm := m.contextMatcher(s.ref.autoZWNJ)
 	switch d.u16(so) {
 	case 1:
 		ci := d.coverage(so+int(d.u16(so+2)), g)
@@ -366,6 +396,7 @@ func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool)
 		}
 		set := so + int(d.u16(so+6+2*ci))
 		n := int(d.u16(set))
+		fast := s.chainFastPath(m, i, n)
 		for k := 0; k < n; k++ {
 			r := set + int(d.u16(set+2+2*k))
 			nb := int(d.u16(r))
@@ -376,14 +407,18 @@ func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool)
 			nla := int(d.u16(la))
 			lr := la + 2 + 2*nla
 			nl := int(d.u16(lr))
+			if !fast.accepts(ni, nla, func(j, k int) bool { return s.buf[j].ID == d.u16(ip+2+2*k) },
+				func(j, k int) bool { return s.buf[j].ID == d.u16(la+2+2*k) }) {
+				continue
+			}
 			pos, ok := cm.matchInput(i, ni, func(g uint16, k int) bool { return g == d.u16(ip+2+2*(k-1)) })
 			if !ok {
 				continue
 			}
-			if !cm.matchBacktrack(i, nb, func(g uint16, k int) bool { return g == d.u16(bt+2*k) }) {
+			if !xm.matchBacktrack(i, nb, func(g uint16, k int) bool { return g == d.u16(bt+2*k) }) {
 				continue
 			}
-			if !cm.matchLookahead(pos[len(pos)-1], nla, func(g uint16, k int) bool { return g == d.u16(la+2+2*k) }) {
+			if !xm.matchLookahead(i, pos[len(pos)-1], nla, func(g uint16, k int) bool { return g == d.u16(la+2+2*k) }) {
 				continue
 			}
 			return s.applyNested(t, pos, d, lr+2, nl), true
@@ -405,6 +440,7 @@ func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool)
 		}
 		set := so + int(so2)
 		n := int(d.u16(set))
+		fast := s.chainFastPath(m, i, n)
 		for k := 0; k < n; k++ {
 			r := set + int(d.u16(set+2+2*k))
 			nb := int(d.u16(r))
@@ -415,14 +451,18 @@ func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool)
 			nla := int(d.u16(la))
 			lr := la + 2 + 2*nla
 			nl := int(d.u16(lr))
+			if !fast.accepts(ni, nla, func(j, k int) bool { return d.class(icd, s.buf[j].ID) == int(d.u16(ip+2+2*k)) },
+				func(j, k int) bool { return d.class(lcd, s.buf[j].ID) == int(d.u16(la+2+2*k)) }) {
+				continue
+			}
 			pos, ok := cm.matchInput(i, ni, func(g uint16, k int) bool { return d.class(icd, g) == int(d.u16(ip+2+2*(k-1))) })
 			if !ok {
 				continue
 			}
-			if !cm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.class(bcd, g) == int(d.u16(bt+2*k)) }) {
+			if !xm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.class(bcd, g) == int(d.u16(bt+2*k)) }) {
 				continue
 			}
-			if !cm.matchLookahead(pos[len(pos)-1], nla, func(g uint16, k int) bool { return d.class(lcd, g) == int(d.u16(la+2+2*k)) }) {
+			if !xm.matchLookahead(i, pos[len(pos)-1], nla, func(g uint16, k int) bool { return d.class(lcd, g) == int(d.u16(la+2+2*k)) }) {
 				continue
 			}
 			return s.applyNested(t, pos, d, lr+2, nl), true
@@ -443,10 +483,10 @@ func (s *shaper) chainContext(t *layoutTable, m *matcher, so, i int) (int, bool)
 		if !ok {
 			return 0, false
 		}
-		if !cm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(bt+2*k)), g) >= 0 }) {
+		if !xm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(bt+2*k)), g) >= 0 }) {
 			return 0, false
 		}
-		if !cm.matchLookahead(pos[len(pos)-1], nla, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(la+2+2*k)), g) >= 0 }) {
+		if !xm.matchLookahead(i, pos[len(pos)-1], nla, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(la+2+2*k)), g) >= 0 }) {
 			return 0, false
 		}
 		return s.applyNested(t, pos, d, lr+2, nl), true
@@ -466,11 +506,11 @@ func (s *shaper) reverseChain(t *layoutTable, m *matcher, so, i int) bool {
 	la := bt + 2*nb
 	nla := int(d.u16(la))
 	sub := la + 2 + 2*nla
-	cm := &matcher{s: s, flag: m.flag, filterSet: m.filterSet, ignoreZWNJ: true}
-	if !cm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(bt+2*k)), g) >= 0 }) {
+	xm := m.contextMatcher(s.ref.autoZWNJ)
+	if !xm.matchBacktrack(i, nb, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(bt+2*k)), g) >= 0 }) {
 		return false
 	}
-	if !cm.matchLookahead(i, nla, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(la+2+2*k)), g) >= 0 }) {
+	if !xm.matchLookahead(i, i, nla, func(g uint16, k int) bool { return d.coverage(so+int(d.u16(la+2+2*k)), g) >= 0 }) {
 		return false
 	}
 	if ci >= int(d.u16(sub)) {
@@ -478,4 +518,59 @@ func (s *shaper) reverseChain(t *layoutTable, m *matcher, so, i int) bool {
 	}
 	s.setGlyph(i, d.u16(sub+2+2*ci), 0)
 	return true
+}
+
+// chainFast is HarfBuzz's fast path for chained rule sets of more than
+// four rules: the first two glyphs after the current one, found with the
+// input matcher, prefilter the rules. Joiners the context matcher would
+// skip can thus make rules fail, like in HarfBuzz.
+type chainFast struct {
+	on            bool
+	first, second int // -1 if none
+}
+
+func (s *shaper) chainFastPath(m *matcher, i, rules int) chainFast {
+	if rules <= 4 {
+		return chainFast{}
+	}
+	always := func(*Glyph) bool { return true }
+	m.reset(true, i)
+	f := chainFast{on: true, first: m.nextMatch(i, always), second: -1}
+	if f.first >= 0 {
+		if m.maySkip(&s.buf[f.first]) != skipNo {
+			return chainFast{} // slow path
+		}
+		if j := m.nextMatch(f.first, always); j >= 0 && m.maySkip(&s.buf[j]) == skipNo {
+			f.second = j
+		}
+	}
+	return f
+}
+
+// accepts reports whether a rule with ni input glyphs (with the current
+// one) and nla lookahead glyphs passes the prefilter. in(j, k) matches
+// glyph j against the k-th input value after the first one, la(j, k)
+// against the k-th lookahead value.
+func (f chainFast) accepts(ni, nla int, in, la func(j, k int) bool) bool {
+	if !f.on {
+		return true
+	}
+	if f.first < 0 {
+		return ni <= 1 && nla == 0
+	}
+	n := max(ni, 1)
+	if n > 1 {
+		if !in(f.first, 0) {
+			return false
+		}
+	} else if nla > 0 && !la(f.first, 0) {
+		return false
+	}
+	if f.second < 0 {
+		return true
+	}
+	if n > 2 {
+		return in(f.second, 1)
+	}
+	return nla <= 2-n || la(f.second, 2-n)
 }

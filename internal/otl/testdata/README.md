@@ -7,7 +7,6 @@ font units:
 ```sh
 python3 hb.py cases.json ref.json
 OTL_HB_CASES=cases.json OTL_HB_REF=ref.json go test ./internal/otl -run HarfBuzz
-OTL_HB_ARAB_CASES=arab.json OTL_HB_ARAB_REF=arab_ref.json go test ./internal/text -run HarfBuzzArabic
 ```
 
 A case is `{"font": path, "text": string, "features": ["smcp", "liga=0"…],

@@ -41,7 +41,6 @@ func TestHarfBuzzCompare(t *testing.T) {
 		}
 	}
 	loaded := map[string]*fonts.Font{}
-	scriptTag := map[string]string{"": "latn", "Latn": "latn", "Hebr": "hebr", "Arab": "arab", "Grek": "grek", "Cyrl": "cyrl"}
 	bad := 0
 	for ci, c := range cases {
 		f := loaded[c.Font]
@@ -68,12 +67,25 @@ func TestHarfBuzzCompare(t *testing.T) {
 		runes := []rune(c.Text)
 		// Script of each case: like the text package, common characters
 		// belong to the surrounding script; here one script per case.
-		p := NewPlan(f, Options{Scripts: []string{scriptTag[c.Script]}, Language: c.Lang, RTL: c.RTL, Features: feats})
-		out := p.Shape(Input{Runes: runes, Size: f.UnitsPerEm / 1024})
+		sc := c.Script
+		if sc == "" {
+			sc = "Latn"
+		}
+		p := NewPlan(f, Options{Scripts: ScriptTags(sc), Script: sc, Language: c.Lang, RTL: c.RTL, Features: feats,
+			Arabic: sc == "Arab"})
+		in := Input{Runes: runes, Size: f.UnitsPerEm / 1024}
+		if JoiningScript(sc) {
+			// Joining forms, as computed by the text package.
+			in.Masks = make([]uint32, len(runes))
+			for k, form := range JoiningForms(runes) {
+				in.Masks[k] = FormMask(form)
+			}
+		}
+		out := p.Shape(in)
 		got := make([][5]int, len(out))
 		for i, g := range out {
 			id := int(g.ID)
-			if g.ignorable {
+			if g.ignorable && !g.substituted {
 				// HarfBuzz hides default ignorables with the space glyph.
 				id = int(f.GlyphIndex(' '))
 			}

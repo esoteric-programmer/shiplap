@@ -105,18 +105,20 @@ func (s *Shaper) clusterFaces(sf *scriptFaceCache, runes []rune, runeFace []*fon
 	}
 }
 
-// scriptTags are the OpenType script tags of the scripts table entries.
-var scriptTags = [][]string{
-	{"latn"}, {"arab"}, {"hebr"}, {"hani"}, {"kana"}, {"kana"}, {"hang"}, {"cyrl"},
-	{"grek"}, {"thai"}, {"dev2", "deva"}, {"armn"}, {"geor"}, {"bng2", "beng"},
-	{"tml2", "taml"}, {"ethi"},
+// scriptTagsOf returns the OpenType script tags of a script.
+func scriptTagsOf(sc int) []string {
+	if sc < 0 || sc >= len(scripts) {
+		return []string{"DFLT"}
+	}
+	return otl.ScriptTags(scripts[sc].iso)
 }
 
-func scriptTagsOf(sc int) []string {
-	if sc >= 0 && sc < len(scriptTags) {
-		return scriptTags[sc]
+// scriptISO returns the ISO 15924 code of a script ("" if unknown).
+func scriptISO(sc int) string {
+	if sc < 0 || sc >= len(scripts) {
+		return ""
 	}
-	return []string{"DFLT"}
+	return scripts[sc].iso
 }
 
 // capsFeatures returns the features used for a font-variant-caps value
@@ -191,10 +193,10 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	if caps == "normal" {
 		caps = ""
 	}
-	// Arabic joining forms over the whole text.
+	// Joining forms (Arabic, Syriac, Mongolian…) over the whole text.
 	var forms []uint8
-	if hasArabic(runes) {
-		forms = arabicForms(runes)
+	if otl.HasJoining(runes) {
+		forms = otl.JoiningForms(runes)
 	}
 	// Font features.
 	features := func(face *fonts.Face, sc int, rtl bool, extra []otl.Feature) []otl.Feature {
@@ -222,6 +224,7 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	planFor := func(face *fonts.Face, sc int, rtl bool, extra []otl.Feature) *otl.Plan {
 		o := otl.Options{
 			Scripts:  scriptTagsOf(sc),
+			Script:   scriptISO(sc),
 			Language: spec.Lang,
 			RTL:      rtl,
 			Arabic:   sc == 1,
@@ -361,19 +364,10 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 			in = otl.Input{Runes: rs, Size: size}
 		}
 		var lamAlefs map[int]uint16
-		if forms != nil && r.script == 1 {
+		if forms != nil && otl.JoiningScript(scriptISO(r.script)) {
 			in.Masks = make([]uint32, r.end-r.start)
 			for k := range in.Masks {
-				switch forms[r.start+k] {
-				case formIsol:
-					in.Masks[k] = otl.MaskIsol
-				case formFina:
-					in.Masks[k] = otl.MaskFina
-				case formMedi:
-					in.Masks[k] = otl.MaskMedi
-				case formInit:
-					in.Masks[k] = otl.MaskInit
-				}
+				in.Masks[k] = otl.FormMask(forms[r.start+k])
 			}
 			if plan.ArabicFallback {
 				in.Glyphs, lamAlefs = arabicFallback(r.face.Font, runes[r.start:r.end], forms[r.start:r.end], r.start, !plan.HasFeature("rlig"))
@@ -571,7 +565,7 @@ func capsEmulated(face *fonts.Face, spec Spec, sc int) bool {
 	if len(face.Font.Table("GSUB")) == 0 {
 		return false
 	}
-	p := otl.NewPlan(face.Font, otl.Options{Scripts: scriptTagsOf(sc), Language: spec.Lang})
+	p := otl.NewPlan(face.Font, otl.Options{Scripts: scriptTagsOf(sc), Script: scriptISO(sc), Language: spec.Lang})
 	_, ok := capsFeatures(p.HasFeature, spec.Caps)
 	return !ok
 }

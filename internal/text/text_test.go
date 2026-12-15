@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/weasyprint-go/internal/otl"
 )
 
 func TestBreaks(t *testing.T) {
@@ -64,7 +65,7 @@ func TestBreaksAroundObjects(t *testing.T) {
 
 func TestArabicForms(t *testing.T) {
 	// بيت: initial beh, medial yeh, final teh; ا isolated.
-	got := arabicForms([]rune("بيت ا"))
+	got := otl.JoiningForms([]rune("بيت ا"))
 	want := []uint8{formInit, formMedi, formFina, formNone, formIsol}
 	for i := range want {
 		if got[i] != want[i] {
