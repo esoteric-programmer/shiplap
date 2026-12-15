@@ -72,10 +72,13 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 			box.ML = avail - box.MR
 		case math.IsNaN(box.MR):
 			box.MR = avail - box.ML
-		default:
-			box.MR = avail + box.MR - box.MR
 		}
 		x = cbX + left
+		if !math.IsNaN(box.ML) && !math.IsNaN(box.MR) && avail-box.ML-box.MR != 0 && cb.Style != nil && cb.Style.Kw(css.PDirection) == "rtl" {
+			// Over-constrained: left is ignored in a right-to-left
+			// containing block (CSS 2 §10.3.7).
+			x = cbX + cbW - right - box.MR - box.W - pbW - box.ML
+		}
 	default:
 		box.ML, box.MR = nanTo0(box.ML), nanTo0(box.MR)
 		spacing := pbW + box.ML + box.MR
@@ -122,6 +125,7 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 
 	// Vertical.
 	hAuto := math.IsNaN(box.H)
+	mtAuto, mbAuto := math.IsNaN(box.MT), math.IsNaN(box.MB)
 	box.MT, box.MB = nanTo0(box.MT), nanTo0(box.MB)
 	var y float64
 	yMode := "top"
@@ -129,8 +133,17 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 	case !tok && !bok:
 		y = staticY
 	case tok && bok && !hAuto:
+		// Auto margins take the remaining space (CSS 2 §10.6.4); else
+		// bottom is ignored.
 		avail := cbH - (top + bottom + box.H + pbH + box.MT + box.MB)
-		_ = avail
+		switch {
+		case mtAuto && mbAuto:
+			box.MT, box.MB = avail/2, avail/2
+		case mtAuto:
+			box.MT = avail
+		case mbAuto:
+			box.MB = avail
+		}
 		y = cbY + top
 	case tok && bok && hAuto:
 		box.H = math.Max(0, cbH-top-bottom-pbH-box.MT-box.MB)
