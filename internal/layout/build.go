@@ -263,12 +263,13 @@ func (b *Builder) element(e *html.Node, parentStyle *css.Style) []*Box {
 			}
 		}
 	}
-	if items := style.Content(); items != nil && e.Tag != "br" {
-		// The content property replaces the element's children.
+	if items := style.Content(); len(items) == 1 && items[0].Kind == "url" && e.Tag != "br" {
+		// An image in the content property replaces the element's
+		// children, like in browsers; other values only apply to
+		// pseudo-elements (CSS 2 §12.2, ignored like in WeasyPrint).
 		children = append(children, b.pseudoBox(e, style, "before")...)
 		children = append(children, b.contentBoxes(style, items, e)...)
 		children = append(children, b.pseudoBox(e, style, "after")...)
-	} else if style.Kw(css.PContent) == "none" && e.Tag != "br" {
 	} else {
 		children = append(children, b.pseudoBox(e, style, "before")...)
 		children = append(children, b.children(e, style)...)
@@ -553,7 +554,19 @@ func (b *Builder) pseudoBox(e *html.Node, parent *css.Style, pseudo string) []*B
 	b.updateCounters(style)
 	box := b.newBox(e, style, pseudo)
 	b.pushScope()
-	box.Children = b.contentBoxes(style, items, e)
+	var children []*Box
+	if d := style.Display(); d == "list-item" || d == "inline-list-item" {
+		// Like WeasyPrint, the marker has the style of the element's
+		// ::marker.
+		if m := b.markerBox(e, style); m != nil {
+			if style.Kw(css.PListStylePosition) == "inside" || box.Kind != KBlock {
+				children = append(children, m)
+			} else {
+				box.Marker = m
+			}
+		}
+	}
+	box.Children = append(children, b.contentBoxes(style, items, e)...)
 	b.popScope()
 	b.navigation(box, style, e)
 	if style.Position() == "running" {
@@ -622,7 +635,8 @@ func quote(style *css.Style, open bool, depth *int) string {
 		}
 	case css.Keyword:
 		if q == "none" {
-			return ""
+			// No quotes, but the nesting level still changes.
+			break
 		}
 		// auto: the quotes of the language, like WeasyPrint.
 		lang, _ := style.Get(css.PLang).(css.Str)
