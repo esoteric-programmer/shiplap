@@ -278,14 +278,6 @@ func (p *Plan) featureByTag(tag string) *featureMap {
 	return nil
 }
 
-// mask returns the mask of a feature (0 if it is not in the font).
-func (p *Plan) mask(tag string) uint32 {
-	if f := p.featureByTag(tag); f != nil {
-		return f.mask
-	}
-	return 0
-}
-
 // mask1 returns the mask for value 1 of a feature.
 func (p *Plan) mask1(tag string) uint32 {
 	if f := p.featureByTag(tag); f != nil {

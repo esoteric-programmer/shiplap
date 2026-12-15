@@ -73,11 +73,19 @@ func TestHarfBuzzCompare(t *testing.T) {
 		}
 		p := NewPlan(f, Options{Scripts: ScriptTags(sc), Script: sc, Language: c.Lang, RTL: c.RTL, Features: feats,
 			Arabic: sc == "Arab"})
-		out := p.Shape(Input{Runes: runes, Size: f.UnitsPerEm / 1024})
+		in := Input{Runes: runes, Size: f.UnitsPerEm / 1024}
+		if JoiningScript(sc) {
+			// Joining forms, as computed by the text package.
+			in.Masks = make([]uint32, len(runes))
+			for k, form := range JoiningForms(runes) {
+				in.Masks[k] = FormMask(form)
+			}
+		}
+		out := p.Shape(in)
 		got := make([][5]int, len(out))
 		for i, g := range out {
 			id := int(g.ID)
-			if g.ignorable {
+			if g.ignorable && !g.substituted {
 				// HarfBuzz hides default ignorables with the space glyph.
 				id = int(f.GlyphIndex(' '))
 			}

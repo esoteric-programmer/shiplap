@@ -185,4 +185,30 @@ for name, body in zip(blocks[1::2], blocks[2::2]):
 out.append('}')
 out.append('')
 
+# Arabic joining types (hb-ot-shaper-arabic-table.hh).
+text = read('hb-ot-shaper-arabic-table.hh')
+body = text[text.index('joining_table[] =\n{') + len('joining_table[] =\n{'):]
+body = body[:body.index('\n};')]
+vals = []
+for line in body.split('\n'):
+    if line.startswith('#define joining_offset_'):
+        continue
+    line = re.sub(r'/\*.*?\*/', '', line)
+    vals += [v.strip() for v in line.split(',') if v.strip() and v.strip() != '{']
+ranges = re.findall(r'hb_in_range<hb_codepoint_t> \(u, 0x([0-9A-F]+)u, 0x([0-9A-F]+)u\)\) return joining_table\[u - 0x[0-9A-F]+u \+ joining_offset_0x([0-9a-f]+)u\]', text)
+offsets = dict(re.findall(r'#define joining_offset_0x([0-9a-f]+)u (\d+)', text))
+code = {'U': 0, 'L': 1, 'R': 2, 'D': 3, 'C': 3, 'A': 4, 'DR': 5, 'T': 7, 'X': 8}
+out.append('// joiningRanges and joiningTable give the joining types of characters')
+out.append('// (jtU, jtL, jtR, jtD, jgAlaph, jgDalathRish, jtT or jtX).')
+out.append('var joiningRanges = [][3]rune{')
+for lo, hi, off in ranges:
+    out.append(f'\t{{0x{lo}, 0x{hi}, {offsets[off]}}},')
+out.append('}')
+out.append('')
+out.append('var joiningTable = []uint8{')
+for i in range(0, len(vals), 32):
+    out.append('\t' + ', '.join(str(code[v]) for v in vals[i:i+32]) + ',')
+out.append('}')
+out.append('')
+
 open('hb_tables.go', 'w').write('\n'.join(out))

@@ -193,10 +193,10 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	if caps == "normal" {
 		caps = ""
 	}
-	// Arabic joining forms over the whole text.
+	// Joining forms (Arabic, Syriac, Mongolian…) over the whole text.
 	var forms []uint8
-	if hasArabic(runes) {
-		forms = arabicForms(runes)
+	if otl.HasJoining(runes) {
+		forms = otl.JoiningForms(runes)
 	}
 	// Font features.
 	features := func(face *fonts.Face, sc int, rtl bool, extra []otl.Feature) []otl.Feature {
@@ -364,19 +364,10 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 			in = otl.Input{Runes: rs, Size: size}
 		}
 		var lamAlefs map[int]uint16
-		if forms != nil && r.script == 1 {
+		if forms != nil && otl.JoiningScript(scriptISO(r.script)) {
 			in.Masks = make([]uint32, r.end-r.start)
 			for k := range in.Masks {
-				switch forms[r.start+k] {
-				case formIsol:
-					in.Masks[k] = otl.MaskIsol
-				case formFina:
-					in.Masks[k] = otl.MaskFina
-				case formMedi:
-					in.Masks[k] = otl.MaskMedi
-				case formInit:
-					in.Masks[k] = otl.MaskInit
-				}
+				in.Masks[k] = otl.FormMask(forms[r.start+k])
 			}
 			if plan.ArabicFallback {
 				in.Glyphs, lamAlefs = arabicFallback(r.face.Font, runes[r.start:r.end], forms[r.start:r.end], r.start, !plan.HasFeature("rlig"))

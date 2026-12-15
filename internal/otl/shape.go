@@ -20,13 +20,37 @@ type Feature struct {
 	Value int
 }
 
-// Arabic joining forms, given per rune in Input.Masks.
+// Joining forms, given per rune in Input.Masks.
 const (
 	MaskIsol = 1 << iota
 	MaskFina
 	MaskMedi
 	MaskInit
+	MaskFin2
+	MaskFin3
+	MaskMed2
 )
+
+// FormMask returns the Input.Masks bit of a joining form.
+func FormMask(form uint8) uint32 {
+	switch form {
+	case FormIsol:
+		return MaskIsol
+	case FormFina:
+		return MaskFina
+	case FormMedi:
+		return MaskMedi
+	case FormInit:
+		return MaskInit
+	case FormFin2:
+		return MaskFin2
+	case FormFin3:
+		return MaskFin3
+	case FormMed2:
+		return MaskMed2
+	}
+	return 0
+}
 
 // Plan is the shaping plan of a font for a script, language, direction
 // and feature settings.
@@ -274,10 +298,10 @@ func (p *Plan) Shape(in Input) (out []Glyph) {
 	f := p.font
 	s := &shaper{Plan: p, size: in.Size, k: in.Size * 1024 / f.UnitsPerEm}
 	s.buf = make([]Glyph, 0, len(in.Runes))
-	var formMasks [4]uint32
+	var formMasks [7]uint32
 	if in.Masks != nil {
-		formMasks = [4]uint32{p.mask1("isol"), p.mask1("fina") | p.mask1("fin2") | p.mask1("fin3"),
-			p.mask1("medi") | p.mask1("med2"), p.mask1("init")}
+		formMasks = [7]uint32{p.mask1("isol"), p.mask1("fina"), p.mask1("medi"), p.mask1("init"),
+			p.mask1("fin2"), p.mask1("fin3"), p.mask1("med2")}
 	}
 	continued := false
 	for i, r := range in.Runes {

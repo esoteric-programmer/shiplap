@@ -129,9 +129,6 @@ func (m *matcher) maySkip(g *Glyph) int {
 	return skipNo
 }
 
-// skip reports whether glyph g is skipped when nothing is matched.
-func (m *matcher) skip(g *Glyph) bool { return m.maySkip(g) != skipNo }
-
 const (
 	matchNo = iota
 	matchYes

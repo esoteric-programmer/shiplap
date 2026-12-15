@@ -142,17 +142,10 @@ func newLayoutTable(d data, gpos bool) *layoutTable {
 	return t
 }
 
-// langSys returns the offset of the language system table for a script
-// and language tags (or the default one), and whether the script was
-// found. Script tags are tried in order, then DFLT, dflt and latn, as
-// HarfBuzz does.
-func (t *layoutTable) langSys(scripts, langs []string) int {
-	ls, _ := t.selectLangSys(scripts, langs)
-	return ls
-}
-
-// selectLangSys is langSys, also returning the chosen script tag
-// (HarfBuzz's chosen_script: "" when none was found).
+// selectLangSys returns the offset of the language system table for a
+// script and language tags (or the default one), and the chosen script
+// tag (HarfBuzz's chosen_script: "" when none was found). Script tags are
+// tried in order, then DFLT, dflt and latn, as HarfBuzz does.
 func (t *layoutTable) selectLangSys(scripts, langs []string) (int, string) {
 	if t == nil {
 		return 0, ""

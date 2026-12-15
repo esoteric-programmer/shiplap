@@ -521,7 +521,7 @@ func (s *shaper) finalReorderingSyllableIndic(ip *indicPlan, start, end int) {
 			if tryPref && base+1 < end {
 				for i := base + 1; i < end; i++ {
 					if info[i].mask&ip.maskPref != 0 {
-						if !(info[i].substituted && info[i].ligated && !info[i].multiplied) {
+						if !info[i].substituted || !info[i].ligated || info[i].multiplied {
 							// A pref candidate that didn't form.
 							base = i
 							for base < end && isHalant(&info[base]) {
