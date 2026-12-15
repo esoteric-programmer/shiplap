@@ -514,6 +514,9 @@ type canvas struct {
 	// unitClips are the boxes clipping the painting units outside of the
 	// clips of their ancestors (see collectUnits).
 	unitClips map[*layout.Box][]*layout.Box
+	// rootPainted are root element boxes whose background and borders are
+	// painted by the page before negative z-indexes.
+	rootPainted map[*layout.Box]bool
 	// shadow is set while a drop-shadow() is drawn.
 	shadow bool
 }
@@ -803,11 +806,6 @@ func createsStackingContext(b *layout.Box) bool {
 	if b.Style == nil || b.Kind == layout.KText || b.Kind == layout.KLine {
 		return false
 	}
-	if isRootElement(b) {
-		// The root element forms the root stacking context: its
-		// background and borders are below negative z-indexes.
-		return true
-	}
 	if b.Style.Opacity() < 1 || b.Style.Transforms() != nil || b.Style.Filters() != nil || hasMaskBorder(b) || hasMask(b) {
 		return true
 	}
@@ -929,6 +927,19 @@ func (cv *canvas) paintLayers(root *layout.Box, isPage bool) {
 	}
 	sort.SliceStable(neg, func(i, j int) bool { return zIndex(neg[i]) < zIndex(neg[j]) })
 	sort.SliceStable(pos, func(i, j int) bool { return zIndex(pos[i]) < zIndex(pos[j]) })
+	if isPage {
+		// The root element forms the root stacking context with the page:
+		// its background and borders are below negative z-indexes.
+		for _, ch := range root.Children {
+			if isRootElement(ch) && !isUnit(ch) && isBlockLike(ch) {
+				cv.backgroundAndBorder(ch)
+				if cv.rootPainted == nil {
+					cv.rootPainted = map[*layout.Box]bool{}
+				}
+				cv.rootPainted[ch] = true
+			}
+		}
+	}
 	for _, b := range neg {
 		cv.paintUnit(b)
 	}
@@ -1020,7 +1031,9 @@ func (cv *canvas) paintBlocks(b *layout.Box, isRoot bool) {
 		if isUnit(b) || !isBlockLike(b) {
 			return
 		}
-		cv.backgroundAndBorder(b)
+		if !cv.rootPainted[b] {
+			cv.backgroundAndBorder(b)
+		}
 	}
 	if b.Kind == layout.KTable && b.Collapse != nil {
 		cv.withClip(b, isRoot, func() {

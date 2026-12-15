@@ -671,6 +671,12 @@ func (c *Context) tableLayout(table *Box, bottomSpace float64, skip Skip, wrappe
 			bs += footerH
 		}
 		ng, h, rs, nrows := c.layoutRowGroupPaged(g, table, ti, posY, gs, bs, pageIsEmpty && rowsOnPage == 0, abs, fixed)
+		if ng != nil && rs != nil && gs == nil && (rowsOnPage > 0 || !pageIsEmpty) && c.avoidBreak(g.Style.Kw(css.PBreakInside)) && (c.overflowsPage(bs, posY+h) || !c.forcedRowBreak(g, rs)) {
+			// Avoid breaking inside groups with break-inside: avoid,
+			// unless they start the page.
+			c.removePlaceholders([]*Box{ng}, abs, fixed)
+			ng, rs = nil, nil
+		}
 		if ng != nil {
 			newChildren = append(newChildren, ng)
 			posY += h
@@ -688,6 +694,20 @@ func (c *Context) tableLayout(table *Box, bottomSpace float64, skip Skip, wrappe
 				resume = Skip{gi: nil}
 			}
 			break
+		}
+		// Forced breaks between row groups.
+		if ng != nil {
+			next := -1
+			for gj := gi + 1; gj < len(table.Children); gj++ {
+				if ch := table.Children[gj]; ch.Kind == KRowGroup && ch != footer {
+					next = gj
+					break
+				}
+			}
+			if next >= 0 && c.forceBreak(blockLevelPageBreak(g, table.Children[next])) {
+				resume = Skip{next: nil}
+				break
+			}
 		}
 	}
 	if footerBox != nil {
@@ -721,6 +741,13 @@ func (c *Context) tableLayout(table *Box, bottomSpace float64, skip Skip, wrappe
 	_, np.Page = pageValues(nt)
 	np.set = true
 	return blockResult{box: nt, resume: resume, next: np}
+}
+
+// forcedRowBreak tells whether a row group fragment ending with the resume
+// point rs ends because of a forced break between rows.
+func (c *Context) forcedRowBreak(g *Box, rs Skip) bool {
+	ri, sub := skipFirst(rs)
+	return sub == nil && ri > 0 && ri < len(g.Children) && c.forceBreak(blockLevelPageBreak(g.Children[ri-1], g.Children[ri]))
 }
 
 // placeColumns sets the geometry of column groups and columns: each covers
@@ -793,7 +820,6 @@ func (c *Context) layoutRowGroupPaged(g, table *Box, ti *tableInfo, y float64, s
 	var out []laid
 	posY := y
 	var resume Skip
-	// Avoid breaking inside groups with break-inside: avoid.
 	for ri := start; ri < n; ri++ {
 		row := rows[ri]
 		nr := row.CopyWith(nil)
