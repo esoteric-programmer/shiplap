@@ -981,7 +981,12 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 			}
 		case itAtomic:
 			lineContent = true
-			add(it.atomicBox(p.item))
+			ab := it.atomicBox(p.item)
+			// The absolutely positioned descendants of an atomic inline
+			// that is not their containing block are laid out by an
+			// ancestor.
+			c.adoptPlaceholders([]*Box{ab}, it.abs, it.fixed)
+			add(ab)
 		case itFloat:
 			if nf := placed[p.item]; nf != nil && nf != deferredFloat {
 				add(nf)
@@ -1089,7 +1094,9 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 				if d.Style.InlineOrigin {
 					d.Y = line.Y
 				} else {
-					d.X, d.StaticX = x0, x0
+					// (A block box would be next to floats, not after
+					// them.)
+					d.X, d.StaticX = it.cb.ContentX(), it.cb.ContentX()
 					d.Y = line.Y
 					if content {
 						d.Y += line.H

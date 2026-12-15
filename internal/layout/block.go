@@ -27,7 +27,14 @@ type absList struct {
 	boxes []*Box
 }
 
-func (l *absList) add(b *Box) { l.boxes = append(l.boxes, b) }
+func (l *absList) add(b *Box) {
+	for _, x := range l.boxes {
+		if x == b {
+			return
+		}
+	}
+	l.boxes = append(l.boxes, b)
+}
 
 func (l *absList) remove(boxes []*Box) {
 	if l == nil || len(l.boxes) == 0 {
