@@ -301,6 +301,12 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 	}
 	if len(lines) == 1 && (column || !math.IsNaN(specH)) {
 		lineCross[0] = crossSize
+	} else if len(lines) == 1 && !column && box.Style.Kw(css.PFlexWrap) == "nowrap" {
+		// The line of a single-line row is within the min and max
+		// heights of the container (CSS Flexbox §9.4, step 8).
+		mn, mx := minMaxHeight(box, cbi)
+		lineCross[0] = math.Max(mn, math.Min(mx, lineCross[0]))
+		crossSize = lineCross[0]
 	}
 	// Pagination of row flex lines.
 	var resume Skip
@@ -581,7 +587,7 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					h = math.Max(mn, math.Min(mx, h))
 					// (Items with an aspect ratio take the stretched size
 					// instead of the one given by their ratio.)
-					if (b.Kind == KFlex || b.Kind == KGrid) && h > b.H && resume == nil && skip == nil {
+					if (b.Kind == KFlex || b.Kind == KGrid || b.Kind == KBlock && hasPercentHeights(it.box)) && h > b.H && resume == nil && skip == nil {
 						// Lay out the content again in the definite height.
 						b = c.layoutStretched(it.box, b.W, h, itemCB, true)
 						it.laid = b
@@ -1104,6 +1110,20 @@ func (c *Context) layoutFlexItem(orig *Box, w, h float64, cbi cbInfo) *Box {
 		nb.H = h
 	}
 	return nb
+}
+
+// hasPercentHeights tells whether a box has descendants with a height in
+// percentages, which a definite stretched height resolves.
+func hasPercentHeights(b *Box) bool {
+	for _, ch := range b.Children {
+		if l, ok := ch.Style.Get(css.PHeight).(css.Length); ok && (l.IsPercent() || l.Unit == "calc") {
+			return true
+		}
+		if hasPercentHeights(ch) {
+			return true
+		}
+	}
+	return false
 }
 
 // layoutStretched lays out a flex item with a height given by its
