@@ -432,8 +432,11 @@ differently): media features in `@media` (WeasyPrint only checks media
 types), `@supports`, `display: contents`, `text-shadow`, gradients with
 two positions per color stop, `fit-content`/`min-content`/`max-content`
 widths, `overflow: clip`, `word-break: keep-all`,
-`white-space: break-spaces`, `unicode-bidi`, line breaks between the
-words of Lao, Khmer and Burmese text, `place-items`/
+`white-space: break-spaces`, line breaks between the
+words of Lao, Khmer and Burmese text, cursive joining across inline
+boxes (an Arabic, Syriac, N'Ko or Mongolian word with a differently
+styled letter; it is broken by margins, borders, padding and bidi
+isolates, as CSS Text requires), `place-items`/
 `place-content`, grid templates with named areas, the `:required`,
 `:optional`, `:read-only`, `:read-write`, `:placeholder-shown`,
 `:default` and `:indeterminate` selectors, `filter`, `mask-image`, the
@@ -745,8 +748,8 @@ needing JavaScript excluded (757):
 | `css/css-multicol` | 404 | 129 (32%) | 119 (29%) | 20 | 10 |
 | `css/css-page` | 223 | 98 (44%) | 114 (51%) | 17 | 33 |
 | `css/css-sizing` | 572 | 240 (42%) | 138 (24%) | 109 | 7 |
-| `css/css-text` | 1452 | 915 (63%) | 717 (49%) | 218 | 20 |
-| total | 11158 | 7059 (63%) | 6426 (58%) | 870 | 237 |
+| `css/css-text` | 1452 | 939 (65%) | 717 (49%) | 242 | 20 |
+| total | 11158 | 7083 (63%) | 6426 (58%) | 894 | 237 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

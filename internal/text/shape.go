@@ -196,7 +196,7 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	// Joining forms (Arabic, Syriac, Mongolian…) over the whole text.
 	var forms []uint8
 	if otl.HasJoining(runes) {
-		forms = otl.JoiningForms(runes)
+		forms = otl.JoiningFormsContext(sh.before, runes, sh.after)
 	}
 	// Font features.
 	features := func(face *fonts.Face, sc int, rtl bool, extra []otl.Feature) []otl.Feature {
