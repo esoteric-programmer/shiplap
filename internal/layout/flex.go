@@ -585,6 +585,16 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		mainUsed = math.Max(mainUsed, pos-gapMain-between)
 		crossPos += lc + gapCross + crossBetween
 	}
+	if box.Style.Kw(css.PDirection) == "rtl" {
+		// Right-to-left containers are laid out left-to-right and
+		// mirrored: the inline axis (main axis of rows, cross axis of
+		// columns) starts on the right.
+		for _, b := range children {
+			if !b.IsAbsPlaceholder && !b.IsAbsolutelyPositioned() {
+				b.Translate(2*cx+box.W-2*b.X-b.MarginWidth(), 0)
+			}
+		}
+	}
 	nb := box.CopyWith(children)
 	if skip != nil {
 		nb.NoStartDecor = true

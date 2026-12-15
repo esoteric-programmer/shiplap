@@ -623,6 +623,16 @@ func (c *Context) gridLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		b.Translate(x+dx-b.X, y+dy-b.Y)
 		children = append(children, b)
 	}
+	if box.Style.Kw(css.PDirection) == "rtl" {
+		// Columns of right-to-left grids start on the right: the grid is
+		// laid out left-to-right and mirrored.
+		cx := box.ContentX()
+		for _, b := range children {
+			if !b.IsAbsPlaceholder && !b.IsAbsolutelyPositioned() {
+				b.Translate(2*cx+box.W-2*b.X-b.MarginWidth(), 0)
+			}
+		}
+	}
 	nb := box.CopyWith(children)
 	nb.H = total
 	if !math.IsNaN(specH) {
