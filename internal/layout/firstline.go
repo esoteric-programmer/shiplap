@@ -203,7 +203,7 @@ func (c *Context) restyleBox(b *Box, oldParent, newParent *css.Style) *Box {
 		ns = mergedStyle(c.R, newParent, b.FirstLetter, "first-letter")
 		ns.Set(css.PDisplay, css.Keyword("inline"))
 	case b.Element != nil && !b.Anonymous && b.Kind == KInline:
-		ns = c.R.Restyle(b.Element, b.Pseudo, newParent)
+		ns = c.R.RestyleFirstLine(b.Element, b.Pseudo, newParent, b.Style)
 		if ns.Kw(css.PDisplay) != b.Style.Kw(css.PDisplay) {
 			ns = b.Style
 		}

@@ -297,6 +297,24 @@ func (r *Resolver) Restyle(e *html.Node, pseudo string, parent *Style) *Style {
 	return r.compute(c, parent, e, pseudo)
 }
 
+// RestyleFirstLine is Restyle for an element in the first line, whose
+// parent style is the ::first-line style: explicitly inherited properties
+// that are not inherited by default keep the value of orig, computed with
+// the real parent (only inherited properties flow through ::first-line).
+func (r *Resolver) RestyleFirstLine(e *html.Node, pseudo string, parent, orig *Style) *Style {
+	ns := r.Restyle(e, pseudo, parent)
+	c := r.cascades[pseudoKey{e, pseudo}]
+	if c == nil || orig == nil {
+		return ns
+	}
+	for id, v := range c.vals {
+		if w, ok := v.(CSSWide); ok && w == "inherit" && !Props[id].Inherited {
+			ns.Set(id, orig.Get(id))
+		}
+	}
+	return ns
+}
+
 // MarkerStyle returns the ::marker style, computing a default one if needed.
 func (r *Resolver) MarkerStyle(e *html.Node) *Style {
 	if s := r.pseudos[pseudoKey{e, "marker"}]; s != nil {
