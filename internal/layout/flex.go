@@ -200,6 +200,15 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				}
 				mn = math.Max(mn, math.Min(auto, mx))
 			}
+			// min-height: min-content (and the other intrinsic
+			// keywords) is the height of the content.
+			if k := b.Style.Kw(css.PMinHeight); k == "min-content" || k == "max-content" || k == "fit-content" {
+				h := contentH
+				if math.IsNaN(h) || !b.Style.IsAuto(css.PHeight) {
+					h = c.contentHeightSuggestion(b, c.flexItemCrossWidth(b, box), itemCB)
+				}
+				mn = math.Max(mn, h)
+			}
 			it.minMain, it.maxMain = mn, mx
 		} else {
 			mn, mx := minMaxWidth(b, box.W)
@@ -209,6 +218,12 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					auto = math.Min(auto, w)
 				}
 				mn = math.Min(auto, mx)
+			}
+			switch b.Style.Kw(css.PMinWidth) {
+			case "min-content":
+				mn = math.Max(mn, c.contentSizeSuggestion(b))
+			case "max-content", "fit-content":
+				mn = math.Max(mn, c.maxContent(b, false))
 			}
 			it.minMain, it.maxMain = mn, mx
 		}
