@@ -22,17 +22,25 @@ type flexItem struct {
 
 func (c *Context) flexContentWidth(box *Box, outer, minimum bool) float64 {
 	row := !isColumn(box.Style)
+	// Rows add up their items and gaps, but the min-content width of
+	// a multi-line row is its widest item (CSS Flexbox §9.9.1).
+	sum := row && (!minimum || box.Style.Kw(css.PFlexWrap) == "nowrap")
 	var w float64
+	n := 0
 	for _, ch := range box.Children {
 		if ch.IsAbsolutelyPositioned() {
 			continue
 		}
+		n++
 		cw := c.contentWidth(ch, true, minimum)
-		if row && !minimum {
+		if sum {
 			w += cw
 		} else {
 			w = math.Max(w, cw)
 		}
+	}
+	if l, ok := box.Style.Get(css.PColumnGap).(css.Length); ok && sum && n > 1 && !l.IsPercent() {
+		w += l.V * float64(n-1)
 	}
 	if l, ok := box.Style.Get(css.PWidth).(css.Length); ok && !l.IsPercent() {
 		w = l.V - boxSizingWidthStyle(box.Style)
@@ -118,7 +126,10 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		gapMain = l.Resolve(box.W)
 	}
 	if l, ok := box.Style.Get(css.PRowGap).(css.Length); ok {
-		gapCross = l.Resolve(box.W)
+		// Percentages refer to the height, 0 when it is indefinite.
+		if gapCross = l.Resolve(specH); math.IsNaN(gapCross) {
+			gapCross = 0
+		}
 	}
 	if column {
 		gapMain, gapCross = gapCross, gapMain
