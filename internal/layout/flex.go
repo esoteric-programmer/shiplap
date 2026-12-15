@@ -615,7 +615,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					h = math.Max(mn, math.Min(mx, h))
 					// (Items with an aspect ratio take the stretched size
 					// instead of the one given by their ratio.)
-					if (b.Kind == KFlex || b.Kind == KGrid || b.Kind == KBlock && hasPercentHeights(it.box)) && h > b.H && resume == nil && skip == nil {
+					relayout := (b.Kind == KFlex || b.Kind == KGrid) && h > b.H ||
+						b.Kind == KBlock && hasPercentHeights(it.box) && math.Abs(h-b.H) > 1e-6
+					if relayout && resume == nil && skip == nil {
 						// Lay out the content again in the definite height.
 						b = c.layoutStretched(it.box, b.W, h, itemCB, true)
 						it.laid = b
@@ -1147,8 +1149,10 @@ func (c *Context) layoutFlexItem(orig *Box, w, h float64, cbi cbInfo) *Box {
 // percentages, which a definite stretched height resolves.
 func hasPercentHeights(b *Box) bool {
 	for _, ch := range b.Children {
-		if l, ok := ch.Style.Get(css.PHeight).(css.Length); ok && (l.IsPercent() || l.Unit == "calc") {
-			return true
+		for _, p := range []css.PropID{css.PHeight, css.PMinHeight, css.PMaxHeight} {
+			if l, ok := ch.Style.Get(p).(css.Length); ok && (l.IsPercent() || l.Unit == "calc") {
+				return true
+			}
 		}
 		if hasPercentHeights(ch) {
 			return true
