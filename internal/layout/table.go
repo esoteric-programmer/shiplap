@@ -1108,15 +1108,26 @@ func cellIsEmpty(b *Box) bool {
 // finishCell sets the cell height to fill its rows and applies
 // vertical-align.
 func (c *Context) finishCell(cell *Box, rowsHeight float64, siblings []*Box) {
+	// The content of the cell, which establishes a block formatting
+	// context, includes its floats.
 	contentH := 0.0
-	for _, ch := range cell.Children {
-		if ch.IsAbsPlaceholder || ch.IsFloated() {
-			continue
-		}
-		if b := ch.Y + ch.MarginHeight() - cell.ContentY(); b > contentH {
-			contentH = b
+	var walk func(b *Box, top bool)
+	walk = func(b *Box, top bool) {
+		for _, ch := range b.Children {
+			if ch.IsAbsPlaceholder || ch.IsAbsolutelyPositioned() {
+				continue
+			}
+			if top || ch.IsFloated() {
+				if bottom := ch.Y + ch.MarginHeight() - cell.ContentY(); bottom > contentH {
+					contentH = bottom
+				}
+			}
+			if !ch.IsFloated() && !ch.EstablishesBFC() {
+				walk(ch, false)
+			}
 		}
 	}
+	walk(cell, true)
 	newH := rowsHeight - cell.PT - cell.PB - cell.BT - cell.BB
 	extra := newH - contentH
 	cell.H = math.Max(newH, cell.H)
