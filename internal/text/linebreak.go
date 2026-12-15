@@ -185,8 +185,10 @@ func Breaks(runes []rune, opt BreakOptions) []Break {
 			b = BreakAllowed
 		case after == clCM:
 			b = BreakNone
-		case before == clWJ || after == clWJ || before == clGL || after == clGL:
+		case before == clWJ || after == clWJ || before == clGL:
 			b = BreakNone
+		case after == clGL && before != clSP && before != clBA && before != clHY:
+			b = BreakNone // LB12a
 		case after == clCL || after == clEX || after == clIS || after == clSY:
 			b = BreakNone // LB13
 		case before == clSP:
