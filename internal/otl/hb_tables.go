@@ -1477,7 +1477,9 @@ var vowelConstraints = map[string][]vowelRule{
 		{0x0B0F, []rune{0x0B57}, 0},
 		{0x0B13, []rune{0x0B57}, 0},
 	},
-	"Taml": {},
+	"Taml": {
+		{0x0B85, []rune{0x0BC2}, 0},
+	},
 	"Telu": {
 		{0x0C12, []rune{0x0C4C, 0x0C55}, 0},
 		{0x0C3F, []rune{0x0C55}, 0},

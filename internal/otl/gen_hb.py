@@ -169,6 +169,9 @@ for name, body in zip(blocks[1::2], blocks[2::2]):
     for firsts, rule in zip(parts[1::2], parts[2::2]):
         for first in re.findall(r'0x[0-9A-F]+', firsts):
             rules.append((first, rule))
+    m = re.search(r'if \(0x([0-9A-F]+)u == buffer->cur \(\)\.codepoint &&\s*0x([0-9A-F]+)u == buffer->cur \(1\)', body)
+    if m:
+        rules.append(('0x' + m.group(1), '0x' + m.group(2) + 'u'))
     for first, rule in rules:
         if 'cur (2)' in rule:
             a, b = re.findall(r'(0x[0-9A-F]+)u == buffer->cur \((\d)\)', rule), None

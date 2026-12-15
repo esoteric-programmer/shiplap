@@ -129,11 +129,19 @@ func (s *shaper) multiple(i int, d data, off, n int) int {
 	}
 	orig := s.buf[i]
 	if n == 0 {
-		// Deletion: the cluster goes to a neighbor.
-		if i+1 < len(s.buf) {
+		// Deletion (hb_buffer_t::delete_glyph): unless a neighbor shares
+		// the cluster, it is merged backward, or forward at the start.
+		c := s.buf[i].Cluster
+		switch {
+		case i+1 < len(s.buf) && s.buf[i+1].Cluster == c, i > 0 && s.buf[i-1].Cluster == c:
+		case i > 0:
+			if old := s.buf[i-1].Cluster; c < old {
+				for k := i; k > 0 && s.buf[k-1].Cluster == old; k-- {
+					s.buf[k-1].Cluster = c
+				}
+			}
+		case i+1 < len(s.buf):
 			s.mergeClusters(i, i+2)
-		} else if i > 0 {
-			s.mergeClusters(i-1, i+1)
 		}
 		s.buf = append(s.buf[:i], s.buf[i+1:]...)
 		return i
