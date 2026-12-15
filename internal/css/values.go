@@ -351,6 +351,33 @@ func parseColorFunction(t Token) (Value, bool) {
 	if !ok {
 		return nil, false
 	}
+	// The legacy comma syntax doesn't mix numbers and percentages in
+	// rgb(), needs percentages for the saturation and lightness of hsl()
+	// and has no "none" (CSS Color 4 §5.1, §7.1).
+	legacy := false
+	for _, c := range t.Children {
+		legacy = legacy || c.Type == TComma
+	}
+	if legacy {
+		if t.Value == "hwb" {
+			return nil, false
+		}
+		for i, a := range args[:3] {
+			if a.IsIdent("none") {
+				return nil, false
+			}
+			switch t.Value {
+			case "rgb", "rgba":
+				if i > 0 && a.Type != args[0].Type {
+					return nil, false
+				}
+			case "hsl", "hsla":
+				if i > 0 && a.Type != TPercentage {
+					return nil, false
+				}
+			}
+		}
+	}
 	a := 1.0
 	if len(args) == 4 {
 		a, ok = alphaValue(args[3])

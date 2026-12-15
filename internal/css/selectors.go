@@ -192,6 +192,15 @@ func (c *Compound) specificity() Specificity {
 	return s
 }
 
+// supportedPseudoElements are the pseudo-elements that can be used with
+// "::".
+var supportedPseudoElements = map[string]bool{
+	"before": true, "after": true, "marker": true, "first-line": true, "first-letter": true,
+	"footnote-call": true, "footnote-marker": true,
+	// Used by WeasyPrint's user agent stylesheet.
+	"note-call": true, "note-marker": true, "note-callback": true,
+}
+
 var legacyPseudoElements = map[string]bool{
 	"before": true, "after": true, "first-line": true, "first-letter": true,
 }
@@ -258,6 +267,11 @@ func (p *selParser) parseCompound() (*Compound, string, bool) {
 				}
 				switch n.Type {
 				case TIdent:
+					if !supportedPseudoElements[n.Value] {
+						// An unknown pseudo-element invalidates the
+						// selector list.
+						return nil, "", false
+					}
 					pseudoElement = n.Value
 					p.pos++
 				case TFunction:
@@ -395,9 +409,9 @@ func parseFunctionalPseudo(t Token) (pseudoSel, bool) {
 		}
 		switch args[0].Type {
 		case TIdent:
-			ps.arg = strings.ToLower(args[0].Raw)
+			ps.arg = asciiLower(args[0].Raw)
 		case TString:
-			ps.arg = strings.ToLower(args[0].Value)
+			ps.arg = asciiLower(args[0].Value)
 		default:
 			return ps, false
 		}
@@ -597,8 +611,8 @@ func (a attrSel) match(e *html.Node) bool {
 	}
 	want := a.value
 	if a.ci {
-		v = strings.ToLower(v)
-		want = strings.ToLower(want)
+		v = asciiLower(v)
+		want = asciiLower(want)
 	}
 	switch a.op {
 	case "":
@@ -713,7 +727,7 @@ func (ps pseudoSel) match(e *html.Node) bool {
 		}
 		return false
 	case "lang":
-		lang := strings.ToLower(e.Lang())
+		lang := asciiLower(e.Lang())
 		return lang == ps.arg || strings.HasPrefix(lang, ps.arg+"-")
 	case "nth-child", "nth-last-child":
 		idx := 1

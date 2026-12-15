@@ -288,11 +288,29 @@ func (sh *Stylesheet) addStyleRule(prelude, content []Token, ctx *ParseCtx, env 
 func (sh *Stylesheet) addRules(rules []Rule, baseURL string, env *Env, depth int, allowImport bool, layer string) {
 	ctx := &ParseCtx{BaseURL: baseURL}
 	for _, r := range rules {
+		// @import rules must precede all other valid rules but @charset
+		// and @layer statements (CSS Cascade 4, §2.1).
+		switch r.AtKeyword {
+		case "":
+			if ParseSelectorList(StripWS(r.Prelude)) != nil || nestingSelector(r.Prelude) {
+				allowImport = false
+			}
+		case "layer":
+			if r.HasBlock {
+				allowImport = false
+			}
+		case "media", "supports", "scope", "container", "document", "-moz-document", "page",
+			"font-face", "font-feature-values", "counter-style", "color-profile", "namespace":
+			allowImport = false
+		}
 		switch r.AtKeyword {
 		case "":
 			sh.addStyleRule(r.Prelude, r.Content, ctx, env, layer, nil)
 		case "import":
 			if !allowImport || depth > 10 {
+				if !allowImport {
+					env.warn("Ignored @import rule after other rules")
+				}
 				continue
 			}
 			prelude := RemoveWS(r.Prelude)

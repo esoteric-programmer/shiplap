@@ -331,7 +331,7 @@ func (t *tokenizer) next() (Token, bool) {
 		if t.startsIdent(1) {
 			t.pos++
 			name := t.readName()
-			return Token{Type: TAtKeyword, Value: strings.ToLower(name), Raw: name}, true
+			return Token{Type: TAtKeyword, Value: asciiLower(name), Raw: name}, true
 		}
 		t.pos++
 		return Token{Type: TDelim, Value: "@"}, true
@@ -340,7 +340,7 @@ func (t *tokenizer) next() (Token, bool) {
 		f, isInt := t.readNumber()
 		if t.startsIdent(0) {
 			unit := t.readName()
-			return Token{Type: TDimension, Num: f, IsInt: isInt, Value: strings.ToLower(unit), Raw: unit}, true
+			return Token{Type: TDimension, Num: f, IsInt: isInt, Value: asciiLower(unit), Raw: unit}, true
 		}
 		if t.peek(0) == '%' {
 			t.pos++
@@ -352,7 +352,7 @@ func (t *tokenizer) next() (Token, bool) {
 		name := t.readName()
 		if t.peek(0) == '(' {
 			t.pos++
-			lower := strings.ToLower(name)
+			lower := asciiLower(name)
 			if lower == "url" {
 				// Unquoted URL?
 				p := t.pos
@@ -367,7 +367,7 @@ func (t *tokenizer) next() (Token, bool) {
 			ch, _ := t.parseList(')')
 			return Token{Type: TFunction, Value: lower, Raw: name, Children: ch}, true
 		}
-		return Token{Type: TIdent, Value: strings.ToLower(name), Raw: name}, true
+		return Token{Type: TIdent, Value: asciiLower(name), Raw: name}, true
 	}
 	if c == '\\' {
 		t.pos++
@@ -500,4 +500,22 @@ func SplitOnComma(ts []Token) [][]Token {
 // SplitOnWS splits tokens on top-level whitespace (removing it).
 func SplitOnWS(ts []Token) []Token {
 	return RemoveWS(ts)
+}
+
+// asciiLower lowercases ASCII letters only: CSS keywords are ASCII
+// case-insensitive (CSS Syntax 3 §2.1), so that "K" (Kelvin sign) is not
+// "k".
+func asciiLower(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c >= 'A' && c <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if c := b[j]; c >= 'A' && c <= 'Z' {
+					b[j] = c + 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
 }

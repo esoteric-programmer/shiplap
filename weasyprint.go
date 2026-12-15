@@ -464,6 +464,12 @@ func (h *HTML) documentStylesheets(env *css.Env, warn func(string)) []*css.Style
 				warn("Failed to load stylesheet at " + u + ": " + err.Error())
 				return false
 			}
+			// Like WeasyPrint and browsers, resources of another known
+			// type than text/css are not stylesheets.
+			if mt := strings.ToLower(strings.TrimSpace(strings.Split(res.MimeType, ";")[0])); mt != "" && mt != "text/css" {
+				warn("Unsupported stylesheet type " + mt + " for " + u)
+				return false
+			}
 			base := res.RedirectURL
 			if base == "" {
 				base = u
