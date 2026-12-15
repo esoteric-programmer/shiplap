@@ -257,30 +257,30 @@ func (cv *canvas) drawImageLayer(im css.Value, origin, clip rect, rep css.Repeat
 		if img == nil {
 			return
 		}
-		w, h, ok := img.IntrinsicSize()
-		ratio = img.Ratio()
-		if ok {
+		if img.SVG != nil {
+			// SVG images may have only one intrinsic dimension.
+			iw, ih = math.Max(0, img.SVG.Width), math.Max(0, img.SVG.Height)
+		} else if w, h, ok := img.IntrinsicSize(); ok {
 			iw, ih = w, h
 		}
+		ratio = img.Ratio()
 		draw = func(x, y, w, h float64) { cv.paintImage(img, x, y, w, h) }
 	case *css.Gradient:
 		draw = func(x, y, w, h float64) { cv.drawGradient(v, rect{x, y, w, h}) }
 	default:
 		return
 	}
-	// Size.
+	// Size (CSS Images 3 §5.3, default sizing algorithm).
 	var w, h float64
 	switch size.Keyword {
 	case "cover", "contain":
-		if iw == 0 || ih == 0 {
+		if ratio <= 0 {
 			w, h = origin.w, origin.h
 		} else {
-			sx, sy := origin.w/iw, origin.h/ih
-			s := math.Max(sx, sy)
-			if size.Keyword == "contain" {
-				s = math.Min(sx, sy)
+			w, h = origin.w, origin.w/ratio
+			if (h > origin.h) == (size.Keyword == "contain") {
+				w, h = origin.h*ratio, origin.h
 			}
-			w, h = iw*s, ih*s
 		}
 	default:
 		wl, wok := size.W.(css.Length)
@@ -290,24 +290,44 @@ func (cv *canvas) drawImageLayer(im css.Value, origin, clip rect, rep css.Repeat
 			w, h = wl.Resolve(origin.w), hl.Resolve(origin.h)
 		case wok:
 			w = wl.Resolve(origin.w)
-			if ratio > 0 && iw > 0 {
+			switch {
+			case ratio > 0:
 				h = w / ratio
-			} else {
+			case ih > 0:
+				h = ih
+			default:
 				h = origin.h
 			}
 		case hok:
 			h = hl.Resolve(origin.h)
-			if ratio > 0 && ih > 0 {
+			switch {
+			case ratio > 0:
 				w = h * ratio
-			} else {
+			case iw > 0:
+				w = iw
+			default:
 				w = origin.w
 			}
-		default:
-			if iw > 0 && ih > 0 {
-				w, h = iw, ih
-			} else {
-				w, h = origin.w, origin.h
+		case iw > 0 && ih > 0:
+			w, h = iw, ih
+		case iw > 0:
+			w, h = iw, origin.h
+			if ratio > 0 {
+				h = iw / ratio
 			}
+		case ih > 0:
+			w, h = origin.w, ih
+			if ratio > 0 {
+				w = ih * ratio
+			}
+		case ratio > 0:
+			// Contained in the positioning area.
+			w, h = origin.w, origin.w/ratio
+			if h > origin.h {
+				w, h = origin.h*ratio, origin.h
+			}
+		default:
+			w, h = origin.w, origin.h
 		}
 	}
 	if w <= 0 || h <= 0 {
