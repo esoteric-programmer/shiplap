@@ -154,7 +154,10 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 			it.outerExtra = b.ML + b.MR + b.PL + b.PR + b.BL + b.BR
 		}
 		basis := math.NaN()
+		// A percentage of an indefinite size is flex-basis: content.
+		contentBasis := false
 		if l, ok := s.Get(css.PFlexBasis).(css.Length); ok {
+			contentBasis = l.IsPercent() && column && !mainDefinite
 			if !l.IsPercent() || !column || mainDefinite {
 				ref := box.W
 				if column {
@@ -168,7 +171,7 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				}
 			}
 		}
-		if math.IsNaN(basis) {
+		if math.IsNaN(basis) && !contentBasis {
 			if column {
 				basis = specifiedHeight(b, itemCB)
 			} else {
@@ -177,7 +180,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		}
 		contentH := math.NaN() // height of the content, when laid out
 		if math.IsNaN(basis) {
-			if column {
+			if column && contentBasis && !b.Style.IsAuto(css.PHeight) {
+				basis = c.contentHeightSuggestion(b, c.flexItemCrossWidth(b, box), itemCB)
+			} else if column {
 				w := c.flexItemCrossWidth(b, box)
 				lb := c.layoutFlexItem(b, w, math.NaN(), itemCB)
 				basis = lb.H
