@@ -32,18 +32,54 @@ func (c *Context) pageGeometry(style *css.Style) *Box {
 	}
 	page := &Box{Kind: KPage, Style: style}
 	page.X, page.Y = 0, 0
-	m := func(id css.PropID, base float64) float64 {
-		if v, ok := lengthOrAuto(style, id, base); ok {
-			return v
-		}
-		return 0
-	}
-	page.MT, page.MB = m(css.PMarginTop, w), m(css.PMarginBottom, w)
-	page.ML, page.MR = m(css.PMarginLeft, w), m(css.PMarginRight, w)
-	page.PT, page.PR, page.PB, page.PL = style.Px(css.PPaddingTop, w), style.Px(css.PPaddingRight, w), style.Px(css.PPaddingBottom, w), style.Px(css.PPaddingLeft, w)
+	// Vertical percentages refer to the page height (CSS Paged Media, like
+	// WeasyPrint).
+	page.PT, page.PR, page.PB, page.PL = style.Px(css.PPaddingTop, h), style.Px(css.PPaddingRight, w), style.Px(css.PPaddingBottom, h), style.Px(css.PPaddingLeft, w)
 	page.BT, page.BR, page.BB, page.BL = style.BorderWidth(0), style.BorderWidth(1), style.BorderWidth(2), style.BorderWidth(3)
-	page.W = math.Max(0, w-page.ML-page.MR-page.PL-page.PR-page.BL-page.BR)
-	page.H = math.Max(0, h-page.MT-page.MB-page.PT-page.PB-page.BT-page.BB)
+	// The size and margins of the page box are calculated like those of a
+	// block in normal flow, horizontally and vertically (CSS Paged Media,
+	// WeasyPrint's page_width_or_height): width, height and auto margins.
+	margin := func(id css.PropID, base float64) (float64, bool) {
+		v, ok := lengthOrAuto(style, id, base)
+		return v, !ok
+	}
+	solve := func(inner, remaining float64, a, b *float64, aAuto, bAuto bool) float64 {
+		switch {
+		case math.IsNaN(inner):
+			inner = remaining - *a - *b
+		case aAuto && bAuto:
+			*a = (remaining - inner) / 2
+			*b = *a
+		case aAuto:
+			*a = remaining - inner - *b
+		case bAuto:
+			*b = remaining - inner - *a
+		}
+		return inner
+	}
+	sizeAndMargins := func(inner, size, pb, mn, mx float64, a, b *float64, aAuto, bAuto bool) float64 {
+		a0, b0 := *a, *b
+		v := solve(inner, size-pb, a, b, aAuto, bAuto)
+		if v > mx {
+			*a, *b = a0, b0
+			v = solve(mx, size-pb, a, b, aAuto, bAuto)
+		}
+		if v < mn {
+			*a, *b = a0, b0
+			v = solve(mn, size-pb, a, b, aAuto, bAuto)
+		}
+		return v
+	}
+	var mlA, mrA, mtA, mbA bool
+	page.ML, mlA = margin(css.PMarginLeft, w)
+	page.MR, mrA = margin(css.PMarginRight, w)
+	page.MT, mtA = margin(css.PMarginTop, h)
+	page.MB, mbA = margin(css.PMarginBottom, h)
+	mnW, mxW := minMaxWidth(page, w)
+	page.W = sizeAndMargins(specifiedWidth(page, w), w, page.PL+page.PR+page.BL+page.BR, mnW, mxW, &page.ML, &page.MR, mlA, mrA)
+	cb := cbInfo{W: w, H: h}
+	mnH, mxH := minMaxHeight(page, cb)
+	page.H = sizeAndMargins(specifiedHeight(page, cb), h, page.PT+page.PB+page.BT+page.BB, mnH, mxH, &page.MT, &page.MB, mtA, mbA)
 	return page
 }
 
@@ -457,6 +493,7 @@ func (c *Context) marginContent(style *css.Style, ev *marginEval) []*Box {
 		}
 		return []int{0}
 	}
+	depth := 0 // quote depth, of the margin box only
 	for _, it := range items {
 		switch it.Kind {
 		case "string":
@@ -473,6 +510,12 @@ func (c *Context) marginContent(style *css.Style, ev *marginEval) []*Box {
 			buf.WriteString(strings.Join(parts, it.Str))
 		case "string-ref":
 			buf.WriteString(ev.stringValue(it.Name, it.Which))
+		case "open-quote", "close-quote":
+			buf.WriteString(quote(style, it.Kind == "open-quote", &depth))
+		case "no-open-quote":
+			depth++
+		case "no-close-quote":
+			depth = max(0, depth-1)
 		case "url":
 			flush()
 			if c.Images != nil {

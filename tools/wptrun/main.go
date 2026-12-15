@@ -20,7 +20,8 @@
 // media, and only the first page is compared. Print reftests (named
 // *-print.* or in a print/ directory) are rendered in the print media on
 // 5in×3in pages with 0.5in margins (unless the test sets its own page
-// size), and all their pages are compared (or those of reftest-pages).
+// size), and all their pages are compared (or those of reftest-pages,
+// which the test and its references give separately).
 //
 // XHTML tests (most of CSS 2.1) are parsed as XML by browsers, but as HTML
 // by WeasyPrint and WeasyPrint-Go: CDATA sections around style sheets
@@ -80,6 +81,7 @@ const (
 type ref struct {
 	url      string // path from the WPT root
 	mismatch bool
+	pages    []int // the reference's own reftest-pages, nil for all
 }
 
 type fuzzy struct {
@@ -252,11 +254,20 @@ func loadTest(root, p string) (*test, bool) {
 		t.skip = "script"
 	}
 	if t.skip == "" {
-		for _, r := range t.refs {
-			if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(r.url))); err != nil {
+		for i, r := range t.refs {
+			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(r.url)))
+			if err != nil {
 				t.skip = "missing reference"
-			} else if reScript.Match(b) {
+				continue
+			}
+			if reScript.Match(b) {
 				t.skip = "script in reference"
+			}
+			// Like wptrunner, each file selects its own pages.
+			for _, m := range reMeta.FindAllString(string(b), -1) {
+				if a := attrs(m); strings.ToLower(a["name"]) == "reftest-pages" {
+					t.refs[i].pages = parsePages(a["content"])
+				}
 			}
 		}
 	}
@@ -557,15 +568,12 @@ func readPPM(name string) (*image.RGBA, error) {
 // different pixels of two sets of pages, ignoring differences up to
 // ignore (-1, -1 if the pages differ in
 // number or size).
-func compare(a, b []*image.RGBA, only []int, ignore int) (int, int) {
+func compare(a, b []*image.RGBA, ignore int) (int, int) {
 	if len(a) != len(b) {
 		return -1, -1
 	}
 	maxDiff, count := 0, 0
 	for i := range a {
-		if only != nil && !containsInt(only, i+1) {
-			continue
-		}
 		if a[i].Rect != b[i].Rect {
 			return -1, -1
 		}
@@ -586,6 +594,20 @@ func compare(a, b []*image.RGBA, only []int, ignore int) (int, int) {
 		}
 	}
 	return maxDiff, count
+}
+
+// selectPages returns the pages of a reftest-pages list (all for nil).
+func selectPages(imgs []*image.RGBA, only []int) []*image.RGBA {
+	if only == nil {
+		return imgs
+	}
+	var out []*image.RGBA
+	for i, im := range imgs {
+		if containsInt(only, i+1) {
+			out = append(out, im)
+		}
+	}
+	return out
 }
 
 func containsInt(s []int, v int) bool {
@@ -630,7 +652,7 @@ func (r *renderer) run(t *test, saveDir string) result {
 		if rf.mismatch {
 			ignore = 0
 		}
-		d, n := compare(tp.imgs, rp.imgs, t.pages, ignore)
+		d, n := compare(selectPages(tp.imgs, t.pages), selectPages(rp.imgs, rf.pages), ignore)
 		same := d >= 0 && d <= f.maxDiff && n <= f.maxPixels
 		if rf.mismatch == same {
 			res.status = Fail

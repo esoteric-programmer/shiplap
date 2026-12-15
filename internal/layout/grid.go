@@ -392,6 +392,9 @@ func (c *Context) gridLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 	}
 	// Lay out items with their column widths.
 	itemCB := cbInfo{W: box.W, H: specH, HAuto: math.IsNaN(specH), Style: s}
+	if box.stretchedIndefinite {
+		itemCB.H, itemCB.HAuto = math.NaN(), true
+	}
 	widths := map[*gridItem]float64{}
 	for _, it := range items {
 		w := areaSize(cols, it.col, it.colSpan, colGap)
@@ -608,6 +611,10 @@ func (c *Context) gridLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					if as == "stretch" {
 						b.H = math.Max(0, nh)
 					}
+				} else if (b.Kind == KFlex || b.Kind == KGrid) && nh > b.H && !paged {
+					// Lay out the content again in the definite height.
+					b = c.layoutStretched(it.box, widths[it], nh, itemCB, true)
+					it.laid = b
 				} else if nh > b.H {
 					b.H = nh
 				}

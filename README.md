@@ -130,6 +130,9 @@ pages. The named sizes are WeasyPrint's: A0–A10, B0–B10, C0–C10,
 JIS-B0–JIS-B10, letter, legal and ledger, each optionally `portrait` or
 `landscape`. Without touching the document, use `--page-size` (or a
 stylesheet with `-s`), or `Options.DefaultPageSize` in the library.
+Stylesheets given with `-s` (`Options.Stylesheets`) are user stylesheets,
+like in WeasyPrint: the document's own rules win over them, except for
+their `!important` declarations (`--page-size` is one).
 
 ## Performance
 
@@ -742,14 +745,14 @@ needing JavaScript excluded (757):
 | Directory | Tests | WeasyPrint-Go | WeasyPrint | Only Go passes | Only WeasyPrint passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `css/CSS2` | 5933 | 4609 (78%) | 4472 (75%) | 207 | 70 |
-| `css/css-break` | 1191 | 240 (20%) | 171 (14%) | 93 | 24 |
-| `css/css-flexbox` | 958 | 598 (62%) | 588 (61%) | 77 | 67 |
+| `css/css-break` | 1191 | 241 (20%) | 171 (14%) | 93 | 23 |
+| `css/css-flexbox` | 958 | 607 (63%) | 588 (61%) | 77 | 58 |
 | `css/css-images` | 425 | 230 (54%) | 107 (25%) | 129 | 6 |
-| `css/css-multicol` | 404 | 129 (32%) | 119 (29%) | 20 | 10 |
-| `css/css-page` | 223 | 98 (44%) | 114 (51%) | 17 | 33 |
+| `css/css-multicol` | 404 | 130 (32%) | 119 (29%) | 20 | 9 |
+| `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
 | `css/css-sizing` | 572 | 240 (42%) | 138 (24%) | 109 | 7 |
 | `css/css-text` | 1452 | 939 (65%) | 717 (49%) | 242 | 20 |
-| total | 11158 | 7083 (63%) | 6426 (58%) | 894 | 237 |
+| total | 11158 | 7128 (64%) | 6431 (58%) | 891 | 194 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

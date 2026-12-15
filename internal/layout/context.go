@@ -275,6 +275,9 @@ func specifiedHeight(b *Box, cb cbInfo) float64 {
 // offsets (CSS Positioned Layout 3 §4: such a box is stretched, and its
 // size is definite). cb is the containing block of the container.
 func containerHeight(b *Box, cb cbInfo) float64 {
+	if b.stretched {
+		return b.stretchedH
+	}
 	h := specifiedHeight(b, cb)
 	if !math.IsNaN(h) || !b.Style.IsAuto(css.PHeight) || !b.IsAbsolutelyPositioned() {
 		return h

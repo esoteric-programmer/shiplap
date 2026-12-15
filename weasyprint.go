@@ -160,7 +160,9 @@ func CSSFromURL(url string, fetcher URLFetcher) (*CSS, error) {
 
 // Options controls rendering.
 type Options struct {
-	// Stylesheets are additional stylesheets applied after the document's.
+	// Stylesheets are user stylesheets: like in WeasyPrint, the
+	// document's stylesheets override them, except their !important
+	// declarations.
 	Stylesheets []*CSS
 	// UserAgentStylesheet, if not nil, replaces the built-in HTML user
 	// agent stylesheet (WeasyPrint's test suite uses a lighter one). The
@@ -526,7 +528,7 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	}
 	sheets = append(sheets, h.documentStylesheets(env, warn)...)
 	for _, s := range opts.Stylesheets {
-		sheets = append(sheets, css.ParseStylesheet(s.source, s.baseURL, css.OriginAuthor, env))
+		sheets = append(sheets, css.ParseStylesheet(s.source, s.baseURL, css.OriginUser, env))
 	}
 
 	lib := fonts.NewLibrary()

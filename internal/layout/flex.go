@@ -124,6 +124,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		gapMain, gapCross = gapCross, gapMain
 	}
 	itemCB := cbInfo{W: box.W, H: specH, HAuto: math.IsNaN(specH), Style: box.Style}
+	if box.stretchedIndefinite {
+		itemCB.H, itemCB.HAuto = math.NaN(), true
+	}
 
 	// Base sizes.
 	for _, it := range items {
@@ -240,7 +243,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		for _, it := range line {
 			if column {
 				w := c.flexItemCrossWidth(it.box, box)
-				it.laid = c.layoutFlexItem(it.box, w, it.target, itemCB)
+				// The flexed height is used for the content, and is
+				// definite if the container's height is (CSS Flexbox 9.8).
+				it.laid = c.layoutStretched(it.box, w, it.target, itemCB, !math.IsNaN(specH))
 				it.cross = it.laid.MarginWidth()
 			} else {
 				it.laid = c.layoutFlexItem(it.box, it.target, math.NaN(), itemCB)
@@ -548,7 +553,11 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					h := lc - (b.MT + b.MB + b.PT + b.PB + b.BT + b.BB)
 					// (Items with an aspect ratio take the stretched size
 					// instead of the one given by their ratio.)
-					if h > b.H || aspectRatio(b) > 0 {
+					if (b.Kind == KFlex || b.Kind == KGrid) && h > b.H && resume == nil && skip == nil {
+						// Lay out the content again in the definite height.
+						b = c.layoutStretched(it.box, b.W, h, itemCB, true)
+						it.laid = b
+					} else if h > b.H || aspectRatio(b) > 0 {
 						b.H = math.Max(0, h)
 					}
 				}
@@ -1053,6 +1062,18 @@ func (c *Context) layoutFlexItem(orig *Box, w, h float64, cbi cbInfo) *Box {
 		nb.H = h
 	}
 	return nb
+}
+
+// layoutStretched lays out a flex item with a height given by its
+// container (stretched, or flexed in a column): flex and grid containers
+// lay out their content in it.
+func (c *Context) layoutStretched(orig *Box, w, h float64, cbi cbInfo, definite bool) *Box {
+	if math.IsNaN(h) || orig.Kind != KFlex && orig.Kind != KGrid {
+		return c.layoutFlexItem(orig, w, h, cbi)
+	}
+	st := orig.Copy()
+	st.stretched, st.stretchedH, st.stretchedIndefinite = true, h, !definite
+	return c.layoutFlexItem(st, w, h, cbi)
 }
 
 // mainAutoMargins reports whether the margins of b on the main axis of a
