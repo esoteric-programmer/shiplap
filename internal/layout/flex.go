@@ -905,8 +905,10 @@ func (c *Context) flexItemCrossWidth(b *Box, container *Box) float64 {
 		return w
 	}
 	avail := math.Max(0, container.W-nanTo0(b.ML)-nanTo0(b.MR)-b.PL-b.PR-b.BL-b.BR)
-	// (Items with auto margins are not stretched.)
-	if a := flexAlign(b, container); (a == "normal" || a == "stretch") && !b.Style.IsAuto(css.PMarginLeft) && !b.Style.IsAuto(css.PMarginRight) {
+	// (Items with auto margins are not stretched; the items of
+	// multi-line containers are stretched to their line later.)
+	if a := flexAlign(b, container); (a == "normal" || a == "stretch") && !b.Style.IsAuto(css.PMarginLeft) && !b.Style.IsAuto(css.PMarginRight) &&
+		container.Style.Kw(css.PFlexWrap) == "nowrap" {
 		return avail
 	}
 	return c.shrinkToFit(b, avail)
