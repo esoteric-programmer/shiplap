@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/weasyprint-go/internal/html"
 	"github.com/esoteric-programmer/weasyprint-go/internal/images"
 	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
 	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
@@ -802,11 +803,23 @@ func createsStackingContext(b *layout.Box) bool {
 	if b.Style == nil || b.Kind == layout.KText || b.Kind == layout.KLine {
 		return false
 	}
+	if isRootElement(b) {
+		// The root element forms the root stacking context: its
+		// background and borders are below negative z-indexes.
+		return true
+	}
 	if b.Style.Opacity() < 1 || b.Style.Transforms() != nil || b.Style.Filters() != nil || hasMaskBorder(b) || hasMask(b) {
 		return true
 	}
 	pos := b.Style.Kw(css.PPosition)
 	return pos != "static" && pos != "" && b.Style.Kw(css.PZIndex) != "auto"
+}
+
+// isRootElement tells whether a box is the principal box of the root
+// element.
+func isRootElement(b *layout.Box) bool {
+	return b.Element != nil && b.Pseudo == "" && !b.Anonymous && b.Element.Parent != nil &&
+		b.Element.Parent.Type == html.DocumentNode && b.Kind != layout.KInline
 }
 
 func isPositioned(b *layout.Box) bool {
@@ -908,7 +921,10 @@ func (cv *canvas) paintLayers(root *layout.Box, isPage bool) {
 	// Floats and atomic inlines are painted as units, but their positioned
 	// descendants belong to the enclosing stacking context (CSS 2.1
 	// Appendix E), which collects them.
-	if isPage || isPositioned(root) || createsStackingContext(root) {
+	// Positioned boxes with z-index: auto are painted like stacking
+	// contexts, but their positioned descendants belong to the enclosing
+	// stacking context (CSS 2 Appendix E), which collects them.
+	if isPage || createsStackingContext(root) {
 		cv.collectUnits(root, true, !isPage, nil, &neg, &zero, &pos)
 	}
 	sort.SliceStable(neg, func(i, j int) bool { return zIndex(neg[i]) < zIndex(neg[j]) })
@@ -953,7 +969,9 @@ func (cv *canvas) collectUnits(b *layout.Box, isRoot, clipRoot bool, chain []*la
 			default:
 				*zero = append(*zero, b)
 			}
-			return
+			if createsStackingContext(b) {
+				return
+			}
 		}
 	}
 	if clips(b) && (!isRoot || clipRoot) {

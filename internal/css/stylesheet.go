@@ -300,8 +300,15 @@ func (sh *Stylesheet) addRules(rules []Rule, baseURL string, env *Env, depth int
 				allowImport = false
 			}
 		case "media", "supports", "scope", "container", "document", "-moz-document", "page",
-			"font-face", "font-feature-values", "counter-style", "color-profile", "namespace":
-			allowImport = false
+			"font-face", "font-feature-values", "counter-style", "color-profile":
+			// Known at-rules without a block are invalid and ignored.
+			if r.HasBlock {
+				allowImport = false
+			}
+		case "namespace":
+			if !r.HasBlock && len(StripWS(r.Prelude)) > 0 {
+				allowImport = false
+			}
 		}
 		switch r.AtKeyword {
 		case "":
