@@ -606,24 +606,35 @@ func inlineStartEdge(b *Box, cbW float64) float64 {
 	if b.NoStartDecor {
 		return 0
 	}
-	s := b.Style
-	ml := 0.0
-	if v, ok := lengthOrAuto(s, css.PMarginLeft, cbW); ok {
-		ml = v
+	if InlineRTL(b) {
+		return inlineSideEdge(b, cbW, true)
 	}
-	return ml + s.BorderWidth(3) + s.Px(css.PPaddingLeft, cbW)
+	return inlineSideEdge(b, cbW, false)
 }
 
 func inlineEndEdge(b *Box, cbW float64) float64 {
 	if b.NoEndDecor {
 		return 0
 	}
-	s := b.Style
-	mr := 0.0
-	if v, ok := lengthOrAuto(s, css.PMarginRight, cbW); ok {
-		mr = v
+	if InlineRTL(b) {
+		return inlineSideEdge(b, cbW, false)
 	}
-	return mr + s.BorderWidth(1) + s.Px(css.PPaddingRight, cbW)
+	return inlineSideEdge(b, cbW, true)
+}
+
+// inlineSideEdge returns the margin, border and padding widths of the left
+// or right side of an inline box.
+func inlineSideEdge(b *Box, cbW float64, right bool) float64 {
+	s := b.Style
+	mID, pID, side := css.PMarginLeft, css.PPaddingLeft, 3
+	if right {
+		mID, pID, side = css.PMarginRight, css.PPaddingRight, 1
+	}
+	m := 0.0
+	if v, ok := lengthOrAuto(s, mID, cbW); ok {
+		m = v
+	}
+	return m + s.BorderWidth(side) + s.Px(pID, cbW)
 }
 
 // addAutoHyphens adds hyphenation opportunities to the words of a text
@@ -1240,7 +1251,11 @@ func removeTrailingSpaces(b *Box) bool {
 
 func inlineHasEdges(b *Box) bool {
 	s := b.Style
-	return (!b.NoStartDecor && (s.BorderWidth(3) > 0 || s.Px(css.PPaddingLeft, 0) > 0)) || (!b.NoEndDecor && (s.BorderWidth(1) > 0 || s.Px(css.PPaddingRight, 0) > 0))
+	noLeft, noRight := b.NoStartDecor, b.NoEndDecor
+	if InlineRTL(b) {
+		noLeft, noRight = noRight, noLeft
+	}
+	return (!noLeft && (s.BorderWidth(3) > 0 || s.Px(css.PPaddingLeft, 0) > 0)) || (!noRight && (s.BorderWidth(1) > 0 || s.Px(css.PPaddingRight, 0) > 0))
 }
 
 // sizeInlines sets the widths of text boxes and the edges of inline boxes.

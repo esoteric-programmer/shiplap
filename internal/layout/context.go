@@ -209,13 +209,24 @@ func resolvePercentages(b *Box, cbWidth float64) {
 		b.MB, b.PB, b.BB = 0, 0, 0
 	}
 	if b.Kind == KInline {
-		if b.NoStartDecor {
+		// The start of right-to-left inline boxes is on the right.
+		noLeft, noRight := b.NoStartDecor, b.NoEndDecor
+		if InlineRTL(b) {
+			noLeft, noRight = noRight, noLeft
+		}
+		if noLeft {
 			b.ML, b.PL, b.BL = 0, 0, 0
 		}
-		if b.NoEndDecor {
+		if noRight {
 			b.MR, b.PR, b.BR = 0, 0, 0
 		}
 	}
+}
+
+// InlineRTL tells whether b is a right-to-left inline box, whose start
+// (first fragment) decorations are on the right.
+func InlineRTL(b *Box) bool {
+	return b.Kind == KInline && b.Style != nil && b.Style.Kw(css.PDirection) == "rtl"
 }
 
 func nanTo0(f float64) float64 {

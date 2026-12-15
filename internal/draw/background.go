@@ -46,14 +46,18 @@ func outerRadii(b *layout.Box) [4][2]float64 {
 		r[i] = [2]float64{rr[0].Resolve(br.w), rr[1].Resolve(br.h)}
 	}
 	// Fragmented boxes have square corners on the cut side.
-	if b.NoStartDecor {
+	noStart, noEnd := b.NoStartDecor, b.NoEndDecor
+	if layout.InlineRTL(b) {
+		noStart, noEnd = noEnd, noStart
+	}
+	if noStart {
 		if b.Kind == layout.KInline {
 			r[0], r[3] = [2]float64{}, [2]float64{}
 		} else {
 			r[0], r[1] = [2]float64{}, [2]float64{}
 		}
 	}
-	if b.NoEndDecor {
+	if noEnd {
 		if b.Kind == layout.KInline {
 			r[1], r[2] = [2]float64{}, [2]float64{}
 		} else {
