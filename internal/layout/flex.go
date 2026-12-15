@@ -188,7 +188,15 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				basis = lb.H
 				contentH = lb.H
 			} else {
-				basis = c.maxContent(b, false)
+				// The max-content size of the item, without its own
+				// min and max widths, which only clamp the hypothetical
+				// size.
+				nb := b.Copy()
+				st := b.Style.Copy()
+				st.Set(css.PMinWidth, css.Keyword("auto"))
+				st.Set(css.PMaxWidth, css.Keyword("none"))
+				nb.Style = st
+				basis = c.maxContent(nb, false)
 			}
 		}
 		it.base = math.Max(0, basis)
@@ -611,7 +619,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 						// Lay out the content again in the definite height.
 						b = c.layoutStretched(it.box, b.W, h, itemCB, true)
 						it.laid = b
-					} else if h > b.H || aspectRatio(b) > 0 {
+					} else {
+						// The stretched size, smaller or larger than the
+						// content (CSS Flexbox §9.4, step 11).
 						b.H = math.Max(0, h)
 					}
 				}
@@ -945,7 +955,8 @@ func (c *Context) layoutFlexItemPaged(orig *Box, w float64, cbi cbInfo, skip Ski
 // or else its fit-content width.
 func (c *Context) flexItemCrossWidth(b *Box, container *Box) float64 {
 	if w := specifiedWidth(b, container.W); !math.IsNaN(w) {
-		return w
+		mn, mx := minMaxWidth(b, container.W)
+		return math.Max(mn, math.Min(mx, w))
 	}
 	avail := math.Max(0, container.W-nanTo0(b.ML)-nanTo0(b.MR)-b.PL-b.PR-b.BL-b.BR)
 	// (Items with auto margins are not stretched; the items of
