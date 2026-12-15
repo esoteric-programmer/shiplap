@@ -246,11 +246,13 @@ linear/radial/repeating gradients (with color hints and transparency),
   the other joining scripts, the Indic scripts (Devanagari, Bengali,
   Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam), Khmer,
   Myanmar, Thai and Lao (including the PUA fallback for fonts without
-  Thai tables) and the Universal Shaping Engine (Sinhala, Tibetan,
-  Javanese, Balinese and about 70 other scripts), with their syllable
-  analysis, reordering, dotted circles for broken clusters and
-  per-syllable features; the default features (`ccmp`, `locl`, `rlig`, `liga`, `clig`, `calt`,
-  `rclt`, `kern`, `mark`, `mkmk`, `curs`, `dist`, automatic fractions…)
+  Thai tables), Hangul (Old Hangul jamo with `ljmo`, `vjmo`, `tjmo`)
+  and the Universal Shaping Engine (Sinhala, Tibetan, Javanese, Balinese
+  and about 70 other scripts), with their syllable analysis, reordering,
+  dotted circles for broken clusters and per-syllable features; mirrored
+  characters (or `rtlm`) in right-to-left text; the default features
+  (`ccmp`, `locl`, `rlig`, `liga`, `clig`, `calt`, `rclt`, `kern`,
+  `mark`, `mkmk`, `curs`, `dist`, automatic fractions…)
   for the script and language, `font-feature-settings`,
   `font-variant-ligatures`/`-position`/`-caps`/`-numeric`/`-alternates`/
   `-east-asian`, `font-kerning`, `font-language-override`, and the
@@ -398,9 +400,7 @@ Supported by WeasyPrint (through Pango, HarfBuzz and Pillow) but not
 here:
 
 * Text: hyphenation that changes letters (Hungarian "asz-szony"; see
-  "Hyphenation that changes letters" below); HarfBuzz's Hangul shaper,
-  which only matters for Old Hangul jamo sequences (the `ljmo`, `vjmo`
-  and `tjmo` features); modern Hangul syllables shape the same.
+  "Hyphenation that changes letters" below).
 
 Not planned (WeasyPrint supports them, but they will not be implemented):
 

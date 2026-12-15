@@ -391,9 +391,14 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 				gi++
 				continue
 			}
+			char := og.Rune()
+			if og.Mirrored {
+				char, _ = bidi.Mirror(char)
+			}
 			sh.Glyphs = append(sh.Glyphs, Glyph{ID: id, Face: r.face, Size: size,
 				Advance: float64(og.XAdvance) / k, XOff: float64(og.XOffset) / k, YOff: float64(og.YOffset) / k,
-				Start: og.Cluster, Char: og.Rune(), Mapped: r.small && (shapeText[og.Cluster] != runes[og.Cluster] || mapped[og.Cluster] != nil)})
+				Start: og.Cluster, Char: char, Mirrored: og.Mirrored,
+				Mapped: r.small && (shapeText[og.Cluster] != runes[og.Cluster] || mapped[og.Cluster] != nil)})
 		}
 	}
 	gl := sh.Glyphs

@@ -88,6 +88,8 @@ func categorize(p *Plan, o Options) *shaperDef {
 		return &defaultShaper
 	case "Thai", "Laoo":
 		return &thaiShaper
+	case "Hang":
+		return &hangulShaper
 	case "Beng", "Deva", "Gujr", "Guru", "Knda", "Mlym", "Orya", "Taml", "Telu":
 		if dflt {
 			return &defaultShaper

@@ -43,7 +43,7 @@ func TestHarfBuzzCompare(t *testing.T) {
 	loaded := map[string]*fonts.Font{}
 	bad := 0
 	for ci, c := range cases {
-		f := loaded[c.Font]
+		f := loaded[c.Font+"#"+strconv.Itoa(c.Index)]
 		if f == nil {
 			data, err := os.ReadFile(c.Font)
 			if err != nil {
@@ -53,7 +53,7 @@ func TestHarfBuzzCompare(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			loaded[c.Font] = f
+			loaded[c.Font+"#"+strconv.Itoa(c.Index)] = f
 		}
 		var feats []Feature
 		for _, s := range c.Features {

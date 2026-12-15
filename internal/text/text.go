@@ -96,6 +96,9 @@ type Glyph struct {
 	// Mapped marks glyphs of characters changed by the shaper (emulated
 	// small caps): the cluster's text differs from the glyphs'.
 	Mapped bool
+	// Mirrored marks the glyphs of mirrored characters, shaped in
+	// right-to-left runs.
+	Mirrored bool
 }
 
 // Shaped is the result of shaping a text.
