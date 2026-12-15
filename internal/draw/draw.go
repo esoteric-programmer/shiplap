@@ -195,6 +195,12 @@ func Write(w io.Writer, pages []*layout.Page, shaper *text.Shaper, imgs *images.
 		} else {
 			a["A"] = pdf.Dict{"Type": pdf.Name("Action"), "S": pdf.Name("URI"), "URI": pdf.String(l.link.Target)}
 		}
+		if r.tags != nil && a["Subtype"] == pdf.Name("Link") {
+			// Tagged PDFs (PDF/UA, ISO 14289-1 7.18.1 and 7.18.5): links
+			// carry an alternate description, like in WeasyPrint (the
+			// link target).
+			a["Contents"] = pdf.String(l.link.Target)
+		}
 		ref := r.doc.Add(a)
 		pageAnnots[l.page] = append(pageAnnots[l.page], ref)
 		if r.tags != nil && a["Subtype"] == pdf.Name("Link") {
