@@ -1311,9 +1311,6 @@ func (ctx *computeCtx) finish(c *cascaded) {
 			s.vals[id] = Px(0)
 		}
 	}
-	if s.Kw(POverflow) == "clip" {
-		s.vals[POverflow] = Keyword("hidden")
-	}
 	if s.Kw(POverflow) == "scroll" || s.Kw(POverflow) == "auto" {
 		s.vals[POverflow] = Keyword("hidden")
 	}

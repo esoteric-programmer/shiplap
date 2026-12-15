@@ -276,7 +276,7 @@ func isMonolithic(b *Box) bool {
 	switch b.Style.Kw(css.POverflow) {
 	case "auto", "scroll":
 		return true
-	case "hidden":
+	case "hidden", "clip":
 		return !b.Style.IsAuto(css.PHeight)
 	}
 	return false

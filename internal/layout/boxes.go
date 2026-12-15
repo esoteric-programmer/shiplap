@@ -337,7 +337,7 @@ func (b *Box) EstablishesBFC() bool {
 	case KInlineBlock, KCell, KCaption, KFlex, KTableWrapper, KTable, KPage, KMargin, KGrid:
 		return true
 	case KBlock:
-		if b.Style.IsFloat() || b.Style.IsAbsolute() || b.Style.Kw(css.POverflow) != "visible" || b.Style.Display() == "flow-root" {
+		if b.Style.IsFloat() || b.Style.IsAbsolute() || b.Style.Kw(css.POverflow) != "visible" && b.Style.Kw(css.POverflow) != "clip" || b.Style.Display() == "flow-root" {
 			return true
 		}
 	}

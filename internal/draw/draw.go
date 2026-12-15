@@ -969,7 +969,7 @@ func (cv *canvas) collectUnits(b *layout.Box, isRoot, clipRoot bool, chain []*la
 
 func clips(b *layout.Box) bool {
 	return b.Style != nil && b.Kind != layout.KInline && b.Kind != layout.KText && b.Kind != layout.KLine &&
-		b.Style.Kw(css.POverflow) == "hidden" && b.Kind != layout.KPage
+		(b.Style.Kw(css.POverflow) == "hidden" || b.Style.Kw(css.POverflow) == "clip") && b.Kind != layout.KPage
 }
 
 func (cv *canvas) withClip(b *layout.Box, skip bool, f func()) {
