@@ -740,13 +740,13 @@ needing JavaScript excluded (757):
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `css/CSS2` | 5933 | 4609 (78%) | 4472 (75%) | 207 | 70 |
 | `css/css-break` | 1191 | 240 (20%) | 171 (14%) | 93 | 24 |
-| `css/css-flexbox` | 958 | 593 (62%) | 588 (61%) | 75 | 70 |
-| `css/css-images` | 425 | 228 (54%) | 107 (25%) | 129 | 8 |
-| `css/css-multicol` | 404 | 130 (32%) | 119 (29%) | 21 | 10 |
+| `css/css-flexbox` | 958 | 598 (62%) | 588 (61%) | 77 | 67 |
+| `css/css-images` | 425 | 230 (54%) | 107 (25%) | 129 | 6 |
+| `css/css-multicol` | 404 | 129 (32%) | 119 (29%) | 20 | 10 |
 | `css/css-page` | 223 | 98 (44%) | 114 (51%) | 17 | 33 |
 | `css/css-sizing` | 572 | 240 (42%) | 138 (24%) | 109 | 7 |
-| `css/css-text` | 1452 | 920 (63%) | 717 (49%) | 223 | 20 |
-| total | 11158 | 7058 (63%) | 6426 (58%) | 874 | 242 |
+| `css/css-text` | 1452 | 915 (63%) | 717 (49%) | 218 | 20 |
+| total | 11158 | 7059 (63%) | 6426 (58%) | 870 | 237 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,
