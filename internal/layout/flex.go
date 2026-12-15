@@ -11,6 +11,7 @@ type flexItem struct {
 	box              *Box
 	base, hypo       float64 // main size of content box
 	minMain, maxMain float64
+	definiteBasis    bool    // the basis is the item's definite height
 	outerExtra       float64 // margins+borders+paddings on the main axis
 	target           float64
 	frozen           bool
@@ -166,6 +167,7 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				basis = l.Resolve(ref)
 				if column {
 					basis -= boxSizingHeight(b)
+					it.definiteBasis = !math.IsNaN(basis)
 				} else {
 					basis -= boxSizingWidth(b)
 				}
@@ -174,6 +176,9 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		if math.IsNaN(basis) && !contentBasis {
 			if column {
 				basis = specifiedHeight(b, itemCB)
+				// A definite height used as flex basis keeps the item
+				// definite for its children.
+				it.definiteBasis = !math.IsNaN(basis)
 			} else {
 				basis = specifiedWidth(b, box.W)
 			}
@@ -243,7 +248,15 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		it.hypo = math.Max(it.minMain, math.Min(it.maxMain, it.base))
 	}
 
-	// Lines.
+	// Lines. A column with an indefinite height wraps at its max height.
+	breakSize := mainSize
+	var colMin, colMax float64
+	if column && !mainDefinite {
+		colMin, colMax = minMaxHeight(box, cbi)
+		if wrap {
+			breakSize = colMax
+		}
+	}
 	var lines [][]*flexItem
 	var cur []*flexItem
 	used := 0.0
@@ -253,7 +266,7 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		if len(cur) > 0 {
 			gap = gapMain
 		}
-		if wrap && len(cur) > 0 && used+gap+outer > mainSize+1e-6 {
+		if wrap && len(cur) > 0 && used+gap+outer > breakSize+1e-6 {
 			lines = append(lines, cur)
 			cur, used = nil, 0
 			gap = 0
@@ -266,23 +279,34 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 	}
 
 	// Resolve flexible lengths.
+	// With an indefinite height, the main size of a column is its longest
+	// line within its min and max heights (CSS Flexbox §9.2, §9.3).
+	lineSum := func(line []*flexItem) float64 {
+		sum := gapMain * float64(len(line)-1)
+		for _, it := range line {
+			sum += it.hypo + it.outerExtra
+		}
+		return sum
+	}
+	usedMain := math.Inf(1)
+	if column && !mainDefinite {
+		longest := 0.0
+		for _, line := range lines {
+			longest = math.Max(longest, lineSum(line))
+		}
+		usedMain = math.Max(colMin, math.Min(colMax, longest))
+	}
 	for _, line := range lines {
 		avail := mainSize
 		if math.IsInf(avail, 1) {
-			// An indefinite height: the items keep their hypothetical
-			// sizes, unless their sum is outside the min and max heights
-			// of the container, which then are the space to fill (CSS
-			// Flexbox §9.2, the used main size of the container).
-			sum := gapMain * float64(len(line)-1)
+			// The items keep their hypothetical sizes, unless their line
+			// is shorter or longer than the used main size of the
+			// column.
 			for _, it := range line {
 				it.target = it.hypo
-				sum += it.hypo + it.outerExtra
 			}
-			if column && len(lines) == 1 {
-				mn, mx := minMaxHeight(box, cbi)
-				if clamped := math.Max(mn, math.Min(mx, sum)); math.Abs(clamped-sum) > 1e-6 {
-					resolveFlexible(line, clamped-gapMain*float64(len(line)-1))
-				}
+			if sum := lineSum(line); !math.IsInf(usedMain, 1) && math.Abs(usedMain-sum) > 1e-6 {
+				resolveFlexible(line, usedMain-gapMain*float64(len(line)-1))
 			}
 			continue
 		}
@@ -296,7 +320,7 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				w := c.flexItemCrossWidth(it.box, box)
 				// The flexed height is used for the content, and is
 				// definite if the container's height is (CSS Flexbox 9.8).
-				it.laid = c.layoutStretched(it.box, w, it.target, itemCB, !math.IsNaN(specH))
+				it.laid = c.layoutStretched(it.box, w, it.target, itemCB, !math.IsNaN(specH) || it.definiteBasis)
 				it.cross = it.laid.MarginWidth()
 			} else {
 				it.laid = c.layoutFlexItem(it.box, it.target, math.NaN(), itemCB)
@@ -615,8 +639,10 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 					h = math.Max(mn, math.Min(mx, h))
 					// (Items with an aspect ratio take the stretched size
 					// instead of the one given by their ratio.)
-					relayout := (b.Kind == KFlex || b.Kind == KGrid) && h > b.H ||
-						b.Kind == KBlock && hasPercentHeights(it.box) && math.Abs(h-b.H) > 1e-6
+					// (Items with an auto cross margin are not stretched.)
+					ca, cb := mainAutoMargins(b, !column)
+					relayout := !ca && !cb && ((b.Kind == KFlex || b.Kind == KGrid) && h > b.H ||
+						(b.Kind == KBlock || b.Kind == KFlex || b.Kind == KGrid) && hasPercentHeights(it.box))
 					if relayout && resume == nil && skip == nil {
 						// Lay out the content again in the definite height.
 						b = c.layoutStretched(it.box, b.W, h, itemCB, true)
@@ -1148,7 +1174,11 @@ func (c *Context) layoutFlexItem(orig *Box, w, h float64, cbi cbInfo) *Box {
 // hasPercentHeights tells whether a box has descendants with a height in
 // percentages, which a definite stretched height resolves.
 func hasPercentHeights(b *Box) bool {
+	column := b.Kind == KFlex && isColumn(b.Style)
 	for _, ch := range b.Children {
+		if l, ok := ch.Style.Get(css.PFlexBasis).(css.Length); ok && column && l.IsPercent() {
+			return true
+		}
 		for _, p := range []css.PropID{css.PHeight, css.PMinHeight, css.PMaxHeight} {
 			if l, ok := ch.Style.Get(p).(css.Length); ok && (l.IsPercent() || l.Unit == "calc") {
 				return true
@@ -1165,6 +1195,19 @@ func hasPercentHeights(b *Box) bool {
 // container (stretched, or flexed in a column): flex and grid containers
 // lay out their content in it.
 func (c *Context) layoutStretched(orig *Box, w, h float64, cbi cbInfo, definite bool) *Box {
+	if !math.IsNaN(h) && !definite && orig.Kind == KBlock {
+		// An indefinite flexed height: percentages of the children do
+		// not refer to it (nor to the height property, which the flex
+		// basis replaces).
+		nb := orig.Copy()
+		st := orig.Style.Copy()
+		st.Set(css.PHeight, css.Keyword("auto"))
+		nb.Style = st
+		b := c.layoutFlexItem(nb, w, math.NaN(), cbi)
+		b.Style = orig.Style
+		b.H = h
+		return b
+	}
 	if math.IsNaN(h) || orig.Kind != KFlex && orig.Kind != KGrid {
 		return c.layoutFlexItem(orig, w, h, cbi)
 	}
