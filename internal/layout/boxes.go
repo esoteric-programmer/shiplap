@@ -89,6 +89,13 @@ type Box struct {
 	NoStartDecor, NoEndDecor bool
 	// forceFragment lays the box out as fragmented (see page layout).
 	forceFragment bool
+	// stretchedH is the definite content height of a flex or grid item
+	// stretched by its container, when stretched is set.
+	// stretchedIndefinite: the height is used for the layout of the
+	// content, but percentages of the children do not refer to it.
+	stretchedH          float64
+	stretched           bool
+	stretchedIndefinite bool
 	// ViewportClip is set on the root box when the overflow propagated to
 	// the viewport clips: the root is clipped by the page area.
 	ViewportClip bool

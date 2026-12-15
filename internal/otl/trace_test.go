@@ -2,6 +2,7 @@ package otl
 
 import (
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
@@ -18,7 +19,8 @@ func TestTrace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := fonts.Parse(data, 0)
+	idx, _ := strconv.Atoi(os.Getenv("OTL_TRACE_INDEX"))
+	f, err := fonts.Parse(data, idx)
 	if err != nil {
 		t.Fatal(err)
 	}

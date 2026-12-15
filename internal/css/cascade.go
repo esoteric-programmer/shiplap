@@ -674,6 +674,37 @@ func (ctx *computeCtx) computeLengths(v Value) Value {
 			out[i] = ctx.computeLengths(x)
 		}
 		return out
+	case TrackList:
+		size := func(t TrackSize) TrackSize {
+			if t.Min.Kind == "length" {
+				t.Min.L = ctx.length(t.Min.L, fs)
+			}
+			if t.Max.Kind == "length" {
+				t.Max.L = ctx.length(t.Max.L, fs)
+			}
+			if t.FitContent != nil {
+				l := ctx.length(*t.FitContent, fs)
+				t.FitContent = &l
+			}
+			return t
+		}
+		out := make(TrackList, len(v))
+		for i, x := range v {
+			switch x := x.(type) {
+			case TrackSize:
+				out[i] = size(x)
+			case TrackRepeat:
+				r := x
+				r.Sizes = make([]TrackSize, len(x.Sizes))
+				for j, t := range x.Sizes {
+					r.Sizes[j] = size(t)
+				}
+				out[i] = r
+			default:
+				out[i] = x
+			}
+		}
+		return out
 	case *Gradient:
 		g := *v
 		g.Stops = make([]ColorStop, len(v.Stops))

@@ -96,6 +96,9 @@ type Glyph struct {
 	// Mapped marks glyphs of characters changed by the shaper (emulated
 	// small caps): the cluster's text differs from the glyphs'.
 	Mapped bool
+	// Mirrored marks the glyphs of mirrored characters, shaped in
+	// right-to-left runs.
+	Mirrored bool
 }
 
 // Shaped is the result of shaping a text.
@@ -104,6 +107,8 @@ type Shaped struct {
 	Glyphs []Glyph
 	Pos    []float64 // x position before rune i; len(Runes)+1
 	Spec   Spec
+
+	before, after []rune // joining context
 }
 
 // Width returns the advance width of runes [start, end).
@@ -433,8 +438,14 @@ func isDefaultIgnorable(r rune) bool {
 
 // Shape shapes text.
 func (s *Shaper) Shape(text string, spec Spec) *Shaped {
+	return s.ShapeContext(text, spec, nil, nil)
+}
+
+// ShapeContext shapes a text with the characters before and after it in
+// its paragraph, in other inline boxes, for cursive joining.
+func (s *Shaper) ShapeContext(text string, spec Spec, before, after []rune) *Shaped {
 	runes := []rune(text)
-	sh := &Shaped{Runes: runes, Pos: make([]float64, len(runes)+1), Spec: spec}
+	sh := &Shaped{Runes: runes, Pos: make([]float64, len(runes)+1), Spec: spec, before: before, after: after}
 	if len(runes) == 0 {
 		return sh
 	}

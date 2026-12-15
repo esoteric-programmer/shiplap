@@ -22,6 +22,9 @@ type Glyph struct {
 	Cluster int
 	// Positions.
 	XAdvance, YAdvance, XOffset, YOffset int32
+	// Mirrored tells that the glyph is the one of the mirrored character
+	// (right-to-left runs).
+	Mirrored bool
 
 	cp          rune // character (0 for glyphs without one)
 	mask        uint32

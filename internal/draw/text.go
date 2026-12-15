@@ -390,10 +390,16 @@ func visualOrder(b *layout.Box, glyphs []text.Glyph, advances []float64) ([]text
 	oa := make([]float64, len(glyphs))
 	for v, l := range order {
 		g := glyphs[l]
-		if gl[l]%2 == 1 && g.Face != nil && g.End-g.Start == 1 {
-			if m, ok := bidi.Mirror(b.Shaped.Runes[g.Start]); ok {
+		// Characters are mirrored when shaped in right-to-left runs; the
+		// level of the box's text can differ at its ends.
+		if rtl := gl[l]%2 == 1; rtl != g.Mirrored && g.Face != nil && g.End-g.Start == 1 {
+			r := b.Shaped.Runes[g.Start]
+			if m, ok := bidi.Mirror(r); ok {
+				if !rtl {
+					m = r
+				}
 				if id := g.Face.Font.GlyphIndex(m); id != 0 {
-					g.ID = id
+					g.ID, g.Mirrored = id, rtl
 				}
 			}
 		}

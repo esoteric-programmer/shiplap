@@ -130,6 +130,9 @@ pages. The named sizes are WeasyPrint's: A0–A10, B0–B10, C0–C10,
 JIS-B0–JIS-B10, letter, legal and ledger, each optionally `portrait` or
 `landscape`. Without touching the document, use `--page-size` (or a
 stylesheet with `-s`), or `Options.DefaultPageSize` in the library.
+Stylesheets given with `-s` (`Options.Stylesheets`) are user stylesheets,
+like in WeasyPrint: the document's own rules win over them, except for
+their `!important` declarations (`--page-size` is one).
 
 ## Performance
 
@@ -246,11 +249,13 @@ linear/radial/repeating gradients (with color hints and transparency),
   the other joining scripts, the Indic scripts (Devanagari, Bengali,
   Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam), Khmer,
   Myanmar, Thai and Lao (including the PUA fallback for fonts without
-  Thai tables) and the Universal Shaping Engine (Sinhala, Tibetan,
-  Javanese, Balinese and about 70 other scripts), with their syllable
-  analysis, reordering, dotted circles for broken clusters and
-  per-syllable features; the default features (`ccmp`, `locl`, `rlig`, `liga`, `clig`, `calt`,
-  `rclt`, `kern`, `mark`, `mkmk`, `curs`, `dist`, automatic fractions…)
+  Thai tables), Hangul (Old Hangul jamo with `ljmo`, `vjmo`, `tjmo`)
+  and the Universal Shaping Engine (Sinhala, Tibetan, Javanese, Balinese
+  and about 70 other scripts), with their syllable analysis, reordering,
+  dotted circles for broken clusters and per-syllable features; mirrored
+  characters (or `rtlm`) in right-to-left text; the default features
+  (`ccmp`, `locl`, `rlig`, `liga`, `clig`, `calt`, `rclt`, `kern`,
+  `mark`, `mkmk`, `curs`, `dist`, automatic fractions…)
   for the script and language, `font-feature-settings`,
   `font-variant-ligatures`/`-position`/`-caps`/`-numeric`/`-alternates`/
   `-east-asian`, `font-kerning`, `font-language-override`, and the
@@ -398,9 +403,7 @@ Supported by WeasyPrint (through Pango, HarfBuzz and Pillow) but not
 here:
 
 * Text: hyphenation that changes letters (Hungarian "asz-szony"; see
-  "Hyphenation that changes letters" below); HarfBuzz's Hangul shaper,
-  which only matters for Old Hangul jamo sequences (the `ljmo`, `vjmo`
-  and `tjmo` features); modern Hangul syllables shape the same.
+  "Hyphenation that changes letters" below).
 
 Not planned (WeasyPrint supports them, but they will not be implemented):
 
@@ -432,8 +435,11 @@ differently): media features in `@media` (WeasyPrint only checks media
 types), `@supports`, `display: contents`, `text-shadow`, gradients with
 two positions per color stop, `fit-content`/`min-content`/`max-content`
 widths, `overflow: clip`, `word-break: keep-all`,
-`white-space: break-spaces`, `unicode-bidi`, line breaks between the
-words of Lao, Khmer and Burmese text, `place-items`/
+`white-space: break-spaces`, line breaks between the
+words of Lao, Khmer and Burmese text, cursive joining across inline
+boxes (an Arabic, Syriac, N'Ko or Mongolian word with a differently
+styled letter; it is broken by margins, borders, padding and bidi
+isolates, as CSS Text requires), `place-items`/
 `place-content`, grid templates with named areas, the `:required`,
 `:optional`, `:read-only`, `:read-write`, `:placeholder-shown`,
 `:default` and `:indeterminate` selectors, `filter`, `mask-image`, the
@@ -739,14 +745,14 @@ needing JavaScript excluded (757):
 | Directory | Tests | WeasyPrint-Go | WeasyPrint | Only Go passes | Only WeasyPrint passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `css/CSS2` | 5933 | 4609 (78%) | 4472 (75%) | 207 | 70 |
-| `css/css-break` | 1191 | 240 (20%) | 171 (14%) | 93 | 24 |
-| `css/css-flexbox` | 958 | 598 (62%) | 588 (61%) | 77 | 67 |
+| `css/css-break` | 1191 | 241 (20%) | 171 (14%) | 93 | 23 |
+| `css/css-flexbox` | 958 | 607 (63%) | 588 (61%) | 77 | 58 |
 | `css/css-images` | 425 | 230 (54%) | 107 (25%) | 129 | 6 |
-| `css/css-multicol` | 404 | 129 (32%) | 119 (29%) | 20 | 10 |
-| `css/css-page` | 223 | 98 (44%) | 114 (51%) | 17 | 33 |
+| `css/css-multicol` | 404 | 130 (32%) | 119 (29%) | 20 | 9 |
+| `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
 | `css/css-sizing` | 572 | 240 (42%) | 138 (24%) | 109 | 7 |
-| `css/css-text` | 1452 | 915 (63%) | 717 (49%) | 218 | 20 |
-| total | 11158 | 7059 (63%) | 6426 (58%) | 870 | 237 |
+| `css/css-text` | 1452 | 939 (65%) | 717 (49%) | 242 | 20 |
+| total | 11158 | 7128 (64%) | 6431 (58%) | 891 | 194 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

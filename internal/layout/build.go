@@ -58,7 +58,7 @@ func (b *Builder) Build(doc *html.Node) *Box {
 		return &Box{Kind: KBlock, Style: b.R.RootStyle(), Element: root}
 	}
 	r := boxes[0]
-	if r.Kind != KBlock && r.Kind != KFlex && r.Kind != KTableWrapper {
+	if r.Kind != KBlock && r.Kind != KFlex && r.Kind != KGrid && r.Kind != KTableWrapper {
 		r = &Box{Kind: KBlock, Style: r.Style, Element: root, Children: boxes}
 	}
 	fixupBlockContainer(b, r)
@@ -608,6 +608,12 @@ func (b *Builder) markerBox(e *html.Node, liStyle *css.Style) *Box {
 }
 
 func (b *Builder) quote(style *css.Style, open bool) string {
+	return quote(style, open, &b.quoteDepth)
+}
+
+// quote returns the open or close quote of a style at a quote depth,
+// which it updates.
+func quote(style *css.Style, open bool, depth *int) string {
 	var opens, closes []string
 	switch q := style.Get(css.PQuotes).(type) {
 	case []string:
@@ -626,15 +632,15 @@ func (b *Builder) quote(style *css.Style, open bool) string {
 	quotes := closes
 	if open {
 		quotes = opens
-	} else if b.quoteDepth > 0 {
-		b.quoteDepth--
+	} else if *depth > 0 {
+		*depth--
 	}
 	var out string
 	if len(quotes) > 0 {
-		out = quotes[min(b.quoteDepth, len(quotes)-1)]
+		out = quotes[min(*depth, len(quotes)-1)]
 	}
 	if open {
-		b.quoteDepth++
+		*depth++
 	}
 	return out
 }

@@ -156,6 +156,14 @@ func (c *Context) flatten(line *Box) *flatLine {
 	var runes []rune
 	type off struct{ item, start int }
 	var offsets []off
+	// Shaping context: the text of the items and barriers between them,
+	// for cursive joining across inline boxes.
+	type ctxPart struct {
+		item  int // -1 for a barrier
+		runes []rune
+	}
+	var parts []ctxPart
+	barrier := func() { parts = append(parts, ctxPart{item: -1}) }
 	var walk func(b *Box, parent int)
 	walk = func(b *Box, parent int) {
 		for _, ch := range b.Children {
@@ -171,20 +179,27 @@ func (c *Context) flatten(line *Box) *flatLine {
 				if t == "" {
 					continue
 				}
-				spec := SpecFor(ch.Style)
-				sh := c.Shaper.Shape(t, spec)
+				rs := []rune(t)
 				ws := ch.Style.WhiteSpace()
 				idx := len(fl.items)
-				fl.items = append(fl.items, flatItem{kind: itText, box: ch, shaped: sh, parent: parent, ws: ws,
+				fl.items = append(fl.items, flatItem{kind: itText, box: ch, parent: parent, ws: ws,
 					wrap: ws != "nowrap" && ws != "pre"})
 				offsets = append(offsets, off{idx, len(runes)})
-				runes = append(runes, sh.Runes...)
+				runes = append(runes, rs...)
+				parts = append(parts, ctxPart{idx, rs})
 			case ch.Kind == KInline:
 				idx := len(fl.items)
+				iso := isolates(ch)
+				if iso || inlineStartEdge(ch, 1) != 0 {
+					barrier()
+				}
 				fl.items = append(fl.items, flatItem{kind: itOpen, box: ch, parent: parent})
 				walk(ch, idx)
 				fl.items = append(fl.items, flatItem{kind: itClose, box: ch, parent: parent, match: idx})
 				fl.items[idx].match = len(fl.items) - 1
+				if iso || inlineEndEdge(ch, 1) != 0 {
+					barrier()
+				}
 			case ch.Kind == KLeader:
 				fl.items = append(fl.items, flatItem{kind: itLeader, box: ch, parent: parent})
 			default:
@@ -192,10 +207,32 @@ func (c *Context) flatten(line *Box) *flatLine {
 				fl.items = append(fl.items, flatItem{kind: itAtomic, box: ch, parent: parent, wrap: true})
 				offsets = append(offsets, off{idx, len(runes)})
 				runes = append(runes, 0xfffc)
+				barrier()
 			}
 		}
 	}
 	walk(line, -1)
+	// Shape the texts, with the characters around them in other inline
+	// boxes (like HarfBuzz's buffer context, at most 5 characters).
+	const ctxLen = 5
+	for k, p := range parts {
+		if p.item < 0 {
+			continue
+		}
+		var before, after []rune
+		if otl.HasJoining(p.runes) {
+			for j := k - 1; j >= 0 && parts[j].item >= 0 && len(before) < ctxLen; j-- {
+				rs := parts[j].runes
+				before = append(rs[max(0, len(rs)-(ctxLen-len(before))):len(rs):len(rs)], before...)
+			}
+			for j := k + 1; j < len(parts) && parts[j].item >= 0 && len(after) < ctxLen; j++ {
+				rs := parts[j].runes
+				after = append(after, rs[:min(len(rs), ctxLen-len(after))]...)
+			}
+		}
+		it := &fl.items[p.item]
+		it.shaped = c.Shaper.ShapeContext(it.box.Text, SpecFor(it.box.Style), before, after)
+	}
 	opt := text.BreakOptions{}
 	if line.Style != nil {
 		switch line.Style.Kw(css.PWordBreak) {
@@ -1776,4 +1813,22 @@ func badLineStart(runes []rune, i int) bool {
 		return true
 	}
 	return unicode.In(prev, unicode.Ps, unicode.Pi)
+}
+
+// isolates tells whether an inline box is a bidi isolate (bdi elements,
+// elements with a dir attribute, unicode-bidi: isolate…), where shaping
+// is broken.
+func isolates(b *Box) bool {
+	switch b.Style.Kw(css.PUnicodeBidi) {
+	case "isolate", "isolate-override", "plaintext":
+		return true
+	}
+	if b.Element == nil || b.Pseudo != "" || b.Anonymous {
+		return false
+	}
+	if b.Element.Tag == "bdi" {
+		return true
+	}
+	_, ok := b.Element.Attr("dir")
+	return ok
 }

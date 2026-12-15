@@ -364,3 +364,17 @@ func TestPDFOptions(t *testing.T) {
 		t.Errorf("no error for an unknown variant")
 	}
 }
+
+func TestUserStylesheetPrecedence(t *testing.T) {
+	// User stylesheets lose against the document, except !important.
+	user := CSSFromString(`@page { size: 100px 100px; margin: 10px }`, "")
+	doc, _ := render(t, `<style>@page { size: 200px 150px }</style>x`, &Options{Stylesheets: []*CSS{user}})
+	if p := doc.Pages[0]; p.Width != 200 || p.Height != 150 {
+		t.Errorf("page size %vx%v, want the document's 200x150", p.Width, p.Height)
+	}
+	user = CSSFromString(`@page { size: 100px 100px !important; margin: 0 }`, "")
+	doc, _ = render(t, `<style>@page { size: 200px 150px }</style>x`, &Options{Stylesheets: []*CSS{user}})
+	if p := doc.Pages[0]; p.Width != 100 || p.Height != 100 {
+		t.Errorf("page size %vx%v, want the !important 100x100", p.Width, p.Height)
+	}
+}

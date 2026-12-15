@@ -76,10 +76,21 @@ func HasJoining(runes []rune) bool {
 }
 
 // JoiningForms returns the joining form of each character of a text
-// (HarfBuzz's arabic_joining, over the whole text as context).
-func JoiningForms(runes []rune) []uint8 {
+// (HarfBuzz's arabic_joining).
+func JoiningForms(runes []rune) []uint8 { return JoiningFormsContext(nil, runes, nil) }
+
+// JoiningFormsContext is JoiningForms with the characters before and
+// after the text (HarfBuzz's buffer context), for texts split in inline
+// boxes.
+func JoiningFormsContext(before, runes, after []rune) []uint8 {
 	forms := make([]uint8, len(runes))
 	prev, state := -1, uint8(0)
+	for i := len(before) - 1; i >= 0; i-- {
+		if t := joiningType(before[i]); t != jtT {
+			state = joiningStates[state][t][2]
+			break
+		}
+	}
 	for i, r := range runes {
 		t := joiningType(r)
 		if t == jtT {
@@ -91,6 +102,14 @@ func JoiningForms(runes []rune) []uint8 {
 		}
 		forms[i] = e[1]
 		prev, state = i, e[2]
+	}
+	for _, r := range after {
+		if t := joiningType(r); t != jtT {
+			if e := joiningStates[state][t]; e[0] != FormNone && prev >= 0 {
+				forms[prev] = e[0]
+			}
+			break
+		}
 	}
 	// Mongolian variation selectors take the form of their base.
 	for i := 1; i < len(runes); i++ {
