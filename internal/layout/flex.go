@@ -241,8 +241,20 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 	for _, line := range lines {
 		avail := mainSize
 		if math.IsInf(avail, 1) {
+			// An indefinite height: the items keep their hypothetical
+			// sizes, unless their sum is outside the min and max heights
+			// of the container, which then are the space to fill (CSS
+			// Flexbox §9.2, the used main size of the container).
+			sum := gapMain * float64(len(line)-1)
 			for _, it := range line {
 				it.target = it.hypo
+				sum += it.hypo + it.outerExtra
+			}
+			if column && len(lines) == 1 {
+				mn, mx := minMaxHeight(box, cbi)
+				if clamped := math.Max(mn, math.Min(mx, sum)); math.Abs(clamped-sum) > 1e-6 {
+					resolveFlexible(line, clamped-gapMain*float64(len(line)-1))
+				}
 			}
 			continue
 		}
@@ -557,11 +569,16 @@ func (c *Context) flexLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 				if column {
 					if b.Style.IsAuto(css.PWidth) && math.Abs(itemCross-lc) > 1e-6 {
 						w := lc - (b.ML + b.MR + b.PL + b.PR + b.BL + b.BR)
-						b = c.layoutFlexItem(it.box, math.Max(0, w), it.target, itemCB)
-						it.laid = b
+						mn, mx := minMaxWidth(b, box.W)
+						if w = math.Max(mn, math.Min(mx, w)); math.Abs(w-b.W) > 1e-6 {
+							b = c.layoutFlexItem(it.box, math.Max(0, w), it.target, itemCB)
+							it.laid = b
+						}
 					}
 				} else if b.Style.IsAuto(css.PHeight) {
 					h := lc - (b.MT + b.MB + b.PT + b.PB + b.BT + b.BB)
+					mn, mx := minMaxHeight(b, itemCB)
+					h = math.Max(mn, math.Min(mx, h))
 					// (Items with an aspect ratio take the stretched size
 					// instead of the one given by their ratio.)
 					if (b.Kind == KFlex || b.Kind == KGrid) && h > b.H && resume == nil && skip == nil {
@@ -909,7 +926,9 @@ func (c *Context) flexItemCrossWidth(b *Box, container *Box) float64 {
 	// multi-line containers are stretched to their line later.)
 	if a := flexAlign(b, container); (a == "normal" || a == "stretch") && !b.Style.IsAuto(css.PMarginLeft) && !b.Style.IsAuto(css.PMarginRight) &&
 		container.Style.Kw(css.PFlexWrap) == "nowrap" {
-		return avail
+		// Stretched, within the min and max widths.
+		mn, mx := minMaxWidth(b, container.W)
+		return math.Max(mn, math.Min(mx, avail))
 	}
 	return c.shrinkToFit(b, avail)
 }
