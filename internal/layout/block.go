@@ -284,7 +284,8 @@ func isMonolithic(b *Box) bool {
 	case "auto", "scroll":
 		return true
 	case "hidden", "clip":
-		return !b.Style.IsAuto(css.PHeight)
+		// (With a height given by the aspect ratio too.)
+		return !b.Style.IsAuto(css.PHeight) || b.Style.IsAuto(css.PMinHeight) && aspectRatio(b) > 0
 	}
 	return false
 }
