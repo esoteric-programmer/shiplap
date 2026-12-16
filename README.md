@@ -630,6 +630,9 @@ reproduced:
   from rows moved to the next page, short flex items moved to the last
   page of a fragmented flex line, footnotes called from absolutely
   positioned boxes being lost.
+* The max-content width of a flex row ignores `column-gap`, so a
+  shrink-to-fit container (a navigation bar in a header, say) is too
+  narrow: its items are shrunk or overflow its padding.
 * The automatic minimum size of flex items ignores `overflow` (items with
   `overflow: hidden` keep their content's width), and in column
   containers it is the height of one line whatever the content.
@@ -788,15 +791,15 @@ needing JavaScript excluded (757):
 
 | Directory | Tests | WeasyPrint-Go | WeasyPrint | Only Go passes | Only WeasyPrint passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `css/CSS2` | 5933 | 4609 (78%) | 4472 (75%) | 207 | 70 |
-| `css/css-break` | 1191 | 241 (20%) | 171 (14%) | 93 | 23 |
-| `css/css-flexbox` | 958 | 607 (63%) | 588 (61%) | 77 | 58 |
-| `css/css-images` | 425 | 230 (54%) | 107 (25%) | 129 | 6 |
-| `css/css-multicol` | 404 | 130 (32%) | 119 (29%) | 20 | 9 |
+| `css/CSS2` | 5933 | 4657 (78%) | 4472 (75%) | 213 | 28 |
+| `css/css-break` | 1191 | 246 (21%) | 171 (14%) | 95 | 20 |
+| `css/css-flexbox` | 958 | 668 (70%) | 588 (61%) | 97 | 17 |
+| `css/css-images` | 425 | 254 (60%) | 107 (25%) | 152 | 5 |
+| `css/css-multicol` | 404 | 131 (32%) | 119 (29%) | 21 | 9 |
 | `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
-| `css/css-sizing` | 572 | 240 (42%) | 138 (24%) | 109 | 7 |
-| `css/css-text` | 1452 | 939 (65%) | 717 (49%) | 242 | 20 |
-| total | 11158 | 7128 (64%) | 6431 (58%) | 891 | 194 |
+| `css/css-sizing` | 572 | 242 (42%) | 138 (24%) | 111 | 7 |
+| `css/css-text` | 1452 | 941 (65%) | 717 (49%) | 243 | 19 |
+| total | 11158 | 7271 (65%) | 6431 (58%) | 946 | 106 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

@@ -138,7 +138,12 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 		avail := cbH - (top + bottom + box.H + pbH + box.MT + box.MB)
 		switch {
 		case mtAuto && mbAuto:
-			box.MT, box.MB = avail/2, avail/2
+			// (Without room, the top margin is zero, CSS Position 3.)
+			if avail >= 0 {
+				box.MT, box.MB = avail/2, avail/2
+			} else {
+				box.MT, box.MB = 0, avail
+			}
 		case mtAuto:
 			box.MT = avail
 		case mbAuto:
