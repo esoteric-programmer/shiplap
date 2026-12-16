@@ -143,6 +143,8 @@ type flatItem struct {
 
 type flatLine struct {
 	items []flatItem
+	// hasClone tells whether an inline box has box-decoration-break: clone.
+	hasClone bool
 }
 
 // deferredFloat marks floats left to the next line.
@@ -194,6 +196,9 @@ func (c *Context) flatten(line *Box) *flatLine {
 					barrier()
 				}
 				fl.items = append(fl.items, flatItem{kind: itOpen, box: ch, parent: parent})
+				if clonesDecoration(ch) {
+					fl.hasClone = true
+				}
 				walk(ch, idx)
 				fl.items = append(fl.items, flatItem{kind: itClose, box: ch, parent: parent, match: idx})
 				fl.items[idx].match = len(fl.items) - 1
@@ -759,7 +764,19 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 		breakWord = false // overflow-wrap only applies where lines wrap
 	}
 	// Inline boxes open at the start of the line that started earlier have
-	// no start edge on this line.
+	// no start edge on this line, unless they clone their decorations.
+	// Open boxes cloning their decorations also end on this line: cloneEnd
+	// is the room their end edges need.
+	cloneEnd := 0.0
+	if it.fl.hasClone {
+		for k := 0; k < start.item && k < len(items); k++ {
+			if items[k].kind == itOpen && items[k].match >= start.item && clonesDecoration(items[k].box) {
+				x += inlineStartEdge(items[k].box, cbW)
+				xContent = x
+				cloneEnd += inlineEndEdge(items[k].box, cbW)
+			}
+		}
+	}
 	p := start
 	firstPos := true
 	for p.item < len(items) {
@@ -767,7 +784,13 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 		switch item.kind {
 		case itOpen:
 			x += inlineStartEdge(item.box, cbW)
+			if clonesDecoration(item.box) {
+				cloneEnd += inlineEndEdge(item.box, cbW)
+			}
 		case itClose:
+			if clonesDecoration(item.box) {
+				cloneEnd -= inlineEndEdge(item.box, cbW)
+			}
 			x += inlineEndEdge(item.box, cbW)
 			if trailing == 0 {
 				xContent = x
@@ -786,7 +809,7 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 							bp = it.backOverOpens(bp, start)
 						}
 						last = &cand{bp, false}
-						record(bp, false, xContent)
+						record(bp, false, xContent+cloneEnd)
 					} else if b == text.BreakHyphen && i > 0 {
 						// The hyphen must fit too; when nothing else
 						// does, the shortest part is used.
@@ -814,7 +837,7 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 				if isCollapsibleSpace(item, r) && !hasContent {
 					continue
 				}
-				if !isSpace && x+w > maxX+1e-6 && hasContent && maxX >= lineStartX {
+				if !isSpace && x+w+cloneEnd > maxX+1e-6 && hasContent && maxX >= lineStartX {
 					// (A negative available width, from a huge text-indent,
 					// disables wrapping like in Pango.)
 					if last != nil {
