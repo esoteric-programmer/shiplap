@@ -841,7 +841,7 @@ func (c *Context) lineboxLayout(box *Box, cbi cbInfo, index int, child *Box, new
 		}
 		if c.linesExhausted() {
 			// max-lines reached: drop this line and the following ones.
-			c.removePlaceholders(line.Children, abs, fixed)
+			c.removePlaceholders([]*Box{line}, abs, fixed)
 			c.setBlockEllipsis(c.lastLine)
 			break
 		}
@@ -857,21 +857,21 @@ func (c *Context) lineboxLayout(box *Box, cbi cbInfo, index int, child *Box, new
 		breakHere := func(needed int) bool {
 			overOrphans := linesSoFar - orphans
 			if overOrphans < 0 && !pageIsEmpty {
-				c.removePlaceholders(line.Children, abs, fixed)
+				c.removePlaceholders([]*Box{line}, abs, fixed)
 				return true
 			}
 			if needed > overOrphans && !pageIsEmpty {
-				c.removePlaceholders(line.Children, abs, fixed)
+				c.removePlaceholders([]*Box{line}, abs, fixed)
 				return true
 			}
 			if needed > 0 && needed <= overOrphans {
 				drop := (*newChildren)[len(*newChildren)-needed:]
 				for _, d := range drop {
-					c.removePlaceholders(d.Children, abs, fixed)
+					c.removePlaceholders([]*Box{d}, abs, fixed)
 				}
 				*newChildren = (*newChildren)[:len(*newChildren)-needed]
 			}
-			c.removePlaceholders(line.Children, abs, fixed)
+			c.removePlaceholders([]*Box{line}, abs, fixed)
 			return false
 		}
 		// countNext consumes up to n following lines and returns how many
@@ -883,7 +883,7 @@ func (c *Context) lineboxLayout(box *Box, cbi cbInfo, index int, child *Box, new
 					if !ok {
 						break
 					}
-					c.removePlaceholders(nl.Children, abs, fixed)
+					c.removePlaceholders([]*Box{nl}, abs, fixed)
 					needed--
 				}
 			}

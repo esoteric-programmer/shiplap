@@ -1036,6 +1036,7 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 			add(ph)
 		case itRunning:
 			c.addRunning(item.box)
+			line.Runnings = append(line.Runnings, item.box)
 		case itLeader:
 			lb := item.box.CopyWith(nil)
 			add(lb)

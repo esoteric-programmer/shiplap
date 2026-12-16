@@ -223,9 +223,12 @@ func parsePositionProp(ts []Token, _ *ParseCtx) Value {
 			return Keyword(t.Value)
 		}
 	}
-	if t, ok := single(ts); ok && t.Type == TFunction && t.Value == "running" {
+	if t, ok := single(ts); ok && t.Type == TFunction && (t.Value == "running" || t.Value == "note") {
 		args := RemoveWS(t.Children)
 		if len(args) == 1 && args[0].Type == TIdent {
+			if t.Value == "note" {
+				return Note(args[0].Raw)
+			}
 			return Running(args[0].Raw)
 		}
 	}
@@ -234,6 +237,10 @@ func parsePositionProp(ts []Token, _ *ParseCtx) Value {
 
 // Running is the value of position: running(name).
 type Running string
+
+// Note is the value of position: note(name): the element is a note, put
+// in the page's @note-area by content: element(name, all-once).
+type Note string
 
 func parseFontFamily(ts []Token, _ *ParseCtx) Value {
 	var out []string

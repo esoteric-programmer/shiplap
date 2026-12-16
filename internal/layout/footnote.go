@@ -287,6 +287,7 @@ func (c *Context) removePlaceholders(boxes []*Box, abs, fixed *absList) {
 	fixed.remove(boxes)
 	c.unlayoutFootnotes(boxes)
 	c.forgetBrokenFloats(boxes)
+	c.forgetRunning(boxes)
 }
 
 // fnSnapshot is a copy of the footnote state, used to undo trial layouts.

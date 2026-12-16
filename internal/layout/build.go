@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -31,6 +32,9 @@ type Builder struct {
 
 	// HasFootnotes is set when the document has float: footnote elements.
 	HasFootnotes bool
+	// HasNotes is set when the document has position: note() elements.
+	HasNotes bool
+	notes    int
 
 	counters   map[string][]int
 	scopes     []map[string]bool
@@ -45,9 +49,10 @@ func NewBuilder(r *css.Resolver, imgs *images.Cache, baseURL string) *Builder {
 
 // Build builds the box tree of a document and returns the root box.
 func (b *Builder) Build(doc *html.Node) *Box {
-	b.counters = map[string][]int{"footnote": {0}}
-	b.scopes = []map[string]bool{{"footnote": true}}
+	b.counters = map[string][]int{"footnote": {0}, "note": {0}}
+	b.scopes = []map[string]bool{{"footnote": true, "note": true}}
 	b.HasFootnotes = false
+	b.HasNotes, b.notes = false, 0
 	b.quoteDepth = 0
 	root := doc.Root()
 	if root == nil {
@@ -316,7 +321,69 @@ func (b *Builder) element(e *html.Node, parentStyle *css.Style) []*Box {
 	if style.Kw(css.PFloat) == "footnote" {
 		return b.footnote(e, style, box)
 	}
+	if style.Position() == "note" {
+		return b.note(e, style, box)
+	}
 	return []*Box{b.fixup(box)}
+}
+
+// note numbers a note (position: note()), gives it its ::note-marker and
+// ::note-callback, and returns the ::note-call box followed by the note,
+// which is taken out of the flow like a running element.
+func (b *Builder) note(e *html.Node, style *css.Style, box *Box) []*Box {
+	b.HasNotes = true
+	if vals := b.counters["note"]; len(vals) > 0 {
+		vals[len(vals)-1]++
+	} else {
+		b.counters["note"] = []int{1}
+		b.scopes[0]["note"] = true
+	}
+	index := b.notes
+	b.notes++
+	pseudoBox := func(pseudo string) *Box {
+		ps := b.R.PseudoStyle(e, pseudo)
+		if ps == nil || ps.Display() == "none" {
+			return nil
+		}
+		items := ps.Content()
+		if items == nil {
+			return nil
+		}
+		pb := b.newBox(e, ps, pseudo)
+		b.pushScope()
+		pb.Children = b.contentBoxes(ps, items, e)
+		b.popScope()
+		return pb
+	}
+	if marker := pseudoBox("note-marker"); marker != nil {
+		box.Children = append([]*Box{marker}, box.Children...)
+	}
+	// Links between the call and the note, like WeasyPrint.
+	noteAnchor := box.Anchor
+	if noteAnchor == "" {
+		noteAnchor = fmt.Sprintf("note-%d", index)
+		box.Anchor = noteAnchor
+	}
+	callAnchor := fmt.Sprintf("call-%d", index)
+	if callback := pseudoBox("note-callback"); callback != nil {
+		callback.Link = &css.LinkValue{Internal: true, Target: callAnchor}
+		box.Children = append(box.Children, callback)
+	}
+	box.RunningName = style.RunningName()
+	box.IsNote = true
+	box = b.fixup(box)
+	cs := b.R.PseudoStyle(e, "note-call")
+	if cs == nil {
+		cs = b.R.AnonymousStyle(style)
+	}
+	call := &Box{Kind: KInline, Style: cs, Element: e, Pseudo: "note-call", Anchor: callAnchor,
+		Link: &css.LinkValue{Internal: true, Target: noteAnchor}}
+	if items := cs.Content(); items != nil && cs.Display() != "none" {
+		b.pushScope()
+		call.Children = b.contentBoxes(cs, items, e)
+		b.popScope()
+	}
+	return []*Box{call, box}
 }
 
 // footnote numbers a footnote, gives it its ::footnote-marker and returns

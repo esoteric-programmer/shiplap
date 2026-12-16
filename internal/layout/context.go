@@ -79,6 +79,7 @@ type Context struct {
 	// Running elements and string sets seen so far, by name.
 	Running        map[string][]*runningEntry
 	pageRunning    map[string][]*Box
+	renderedNotes  map[*Box]bool       // notes shown by a note area
 	StringSets     map[string][]string // values set on the current page
 	LastStringSets map[string]string   // last value set before the current page
 
@@ -104,7 +105,7 @@ type runningEntry struct {
 func NewContext(shaper *text.Shaper, r *css.Resolver, imgs *images.Cache, b *Builder) *Context {
 	return &Context{
 		Shaper: shaper, R: r, Images: imgs, Builder: b,
-		Running: map[string][]*runningEntry{}, StringSets: map[string][]string{},
+		Running: map[string][]*runningEntry{}, StringSets: map[string][]string{}, renderedNotes: map[*Box]bool{},
 		LastStringSets: map[string]string{}, lineCache: map[*Box]*flatLine{}, flClones: map[*Box]*Box{},
 		strutCache: map[*css.Style][2]float64{}, tableCache: map[*Box]*tableInfo{},
 	}

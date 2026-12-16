@@ -260,6 +260,9 @@ func (r *Resolver) ResolveAll() {
 			if (pseudo == "footnote-call" || pseudo == "footnote-marker") && st.Kw(PFloat) != "footnote" {
 				continue
 			}
+			if strings.HasPrefix(pseudo, "note-") && st.Position() != "note" {
+				continue
+			}
 			pc := newCascaded()
 			pc.apply(pe)
 			r.cascades[pseudoKey{e, pseudo}] = pc
@@ -1273,7 +1276,8 @@ func (ctx *computeCtx) finish(c *cascaded) {
 	s := ctx.style
 	pos := s.Kw(PPosition)
 	_, running := s.vals[PPosition].(Running)
-	if pos == "absolute" || pos == "fixed" || running {
+	_, note := s.vals[PPosition].(Note)
+	if pos == "absolute" || pos == "fixed" || running || note {
 		s.vals[PFloat] = Keyword("none")
 	}
 	if s.Kw(PFloat) == "inline-start" {

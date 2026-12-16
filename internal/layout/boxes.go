@@ -131,6 +131,11 @@ type Box struct {
 
 	// Running element name, for boxes taken out of the flow.
 	RunningName string
+	// IsNote tells whether a running element is a note (position: note()).
+	IsNote bool
+	// Runnings are the running elements of a line, registered when it was
+	// laid out (forgotten when the line is pushed to the next page).
+	Runnings []*Box
 	// Deferred content (target-counter etc) to evaluate after layout.
 	Deferred []css.ContentItem
 	// Leader string, for leader boxes.

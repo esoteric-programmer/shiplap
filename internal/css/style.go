@@ -107,15 +107,21 @@ func (s *Style) Display() string { return s.Kw(PDisplay) }
 
 // Position returns the position keyword ("running" for running elements).
 func (s *Style) Position() string {
-	if _, ok := s.vals[PPosition].(Running); ok {
+	switch s.vals[PPosition].(type) {
+	case Running:
 		return "running"
+	case Note:
+		return "note"
 	}
 	return s.Kw(PPosition)
 }
 
-// RunningName returns the name of a running element.
+// RunningName returns the name of a running element or a note.
 func (s *Style) RunningName() string {
-	if r, ok := s.vals[PPosition].(Running); ok {
+	switch r := s.vals[PPosition].(type) {
+	case Running:
+		return string(r)
+	case Note:
 		return string(r)
 	}
 	return ""

@@ -360,7 +360,12 @@ margins, `:first`/`:left`/`:right`/`:blank`/`:nth()` and named pages
 `leader()`, `target-counter()`, `target-counters()`, `target-text()`,
 footnotes (`float: footnote`, `::footnote-call`, `::footnote-marker`,
 the `footnote` counter, the `@footnote` area, `footnote-display`,
-`footnote-policy`), `bleed` (PDF `TrimBox` and `BleedBox`) and crop and
+`footnote-policy`), notes like WeasyPrint's (`position: note(name)`,
+`::note-call`, `::note-marker`, `::note-callback` and the `note` counter,
+shown by the `@note-area` of the page of their call with
+`content: element(name, all-once)`, in the flow at the top of the page,
+floated or absolutely positioned; calls and notes are linked both ways),
+`bleed` (PDF `TrimBox` and `BleedBox`) and crop and
 cross `marks`.
 
 **PDF output**: embedded and subset fonts (TrueType and CFF, including
