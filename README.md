@@ -737,6 +737,30 @@ WEASYPRINT_GO_DEBUG=1 weasyprint doc.html out.pdf   # dump the laid-out box tree
 WEASYPRINT_GO_CPUPROFILE=cpu.prof weasyprint doc.html out.pdf
 ```
 
+### Fuzzing
+
+Go fuzz tests check that invalid input never crashes or hangs the engine:
+stylesheets (`internal/css`), HTML (`internal/html`), fonts with their
+WOFF/WOFF2 wrappers (`internal/fonts`), Brotli streams
+(`internal/brotli`), images and SVG (`internal/images`), EPS programs
+(`internal/ps`), and whole documents rendered to PDF with arbitrary
+markup, images, SVG images or fonts (`FuzzRenderHTML`, `FuzzRenderImage`,
+`FuzzRenderSVG`, `FuzzRenderFont`). Their seeds and the inputs that
+crashed earlier versions (in `testdata/fuzz`) run with `go test`; to
+fuzz one target:
+
+```sh
+go test -run '^$' -fuzz '^FuzzRenderHTML$' -fuzztime 10m .
+go test -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10m ./internal/images
+```
+
+Decompression bombs are refused: images with more than 178,956,970
+pixels (Pillow's limit, which WeasyPrint inherits) and Brotli data
+expanding beyond the size announced by its WOFF2 font (256 MiB at most).
+Panics of image decoders on corrupt data become errors (the image is
+skipped with a warning), and `Render` and `WritePDF` return internal
+errors instead of panicking.
+
 ### WeasyPrint's drawing tests
 
 `tools/wpdrawtests` runs the 667 drawing tests of WeasyPrint's own test

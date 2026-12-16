@@ -330,6 +330,12 @@ func decodeTIFF(r io.Reader) (image.Image, error) {
 	}
 	// Samples of the whole image, 16 bits.
 	w, h, spp := t.width, t.height, t.samples
+	if err := checkSize(w, h); err != nil {
+		return nil, err
+	}
+	if spp <= 0 || spp > 16 {
+		return nil, errors.New("tiff: unsupported samples per pixel")
+	}
 	samples := make([]uint16, w*h*spp)
 	rowBytes := func(width int) int { return (width*spp*bps + 7) / 8 }
 	readBlock := func(block []byte, bw, bh, x0, y0 int) {
@@ -370,9 +376,12 @@ func decodeTIFF(r io.Reader) (image.Image, error) {
 		}
 	}
 	if t.tileW > 0 && t.tileH > 0 {
+		if err := checkSize(t.tileW, t.tileH); err != nil {
+			return nil, err
+		}
 		across := (w + t.tileW - 1) / t.tileW
 		for i, off := range t.offsets {
-			if i >= len(t.counts) || off+t.counts[i] > len(data) {
+			if i >= len(t.counts) || off < 0 || t.counts[i] < 0 || off+t.counts[i] > len(data) {
 				break
 			}
 			block, err := t.decompress(data[off:off+t.counts[i]], rowBytes(t.tileW)*t.tileH)
@@ -387,7 +396,7 @@ func decodeTIFF(r io.Reader) (image.Image, error) {
 			if i < len(t.counts) {
 				count = t.counts[i]
 			}
-			if off < 0 || off+count > len(data) {
+			if off < 0 || count < 0 || off+count > len(data) {
 				break
 			}
 			block, err := t.decompress(data[off:off+count], rowBytes(w)*t.rowsPerStrip)

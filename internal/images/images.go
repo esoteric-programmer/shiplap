@@ -83,8 +83,23 @@ func (im *Image) Ratio() float64 {
 	return float64(im.Width) / float64(im.Height)
 }
 
+// recoverPanics turns panics of the decoders on invalid data into errors
+// (fuzz tests disable it to find them).
+var recoverPanics = true
+
 // Decode decodes image data.
-func Decode(data []byte, mimeType, url string) (*Image, error) {
+func Decode(data []byte, mimeType, url string) (im *Image, err error) {
+	if recoverPanics {
+		defer func() {
+			if r := recover(); r != nil {
+				im, err = nil, fmt.Errorf("invalid image data: %v", r)
+			}
+		}()
+	}
+	return decode(data, mimeType, url)
+}
+
+func decode(data []byte, mimeType, url string) (*Image, error) {
 	if hasPrefix(data, "\x1f\x8b") {
 		// Gzip-compressed data, as in SVGZ files.
 		zr, err := gzip.NewReader(bytes.NewReader(data))
@@ -95,7 +110,7 @@ func Decode(data []byte, mimeType, url string) (*Image, error) {
 		if err != nil {
 			return nil, err
 		}
-		return Decode(plain, mimeType, url)
+		return decode(plain, mimeType, url)
 	}
 	if IsEPS(data) {
 		e, err := ParseEPS(data)
@@ -114,6 +129,11 @@ func Decode(data []byte, mimeType, url string) (*Image, error) {
 			return nil, err
 		}
 		return &Image{URL: url, SVG: svg}, nil
+	}
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
+		if err := checkSize(cfg.Width, cfg.Height); err != nil {
+			return nil, err
+		}
 	}
 	if !hasPrefix(data, "\xff\xd8") {
 		img, _, err := image.Decode(bytes.NewReader(data))
@@ -172,8 +192,8 @@ func Decode(data []byte, mimeType, url string) (*Image, error) {
 func fromImage(img image.Image, url string) (*Image, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if w == 0 || h == 0 {
-		return nil, errors.New("empty image")
+	if err := checkSize(w, h); err != nil {
+		return nil, err
 	}
 	im := &Image{URL: url, Width: w, Height: h}
 	if c, ok := img.(*image.CMYK); ok {

@@ -566,11 +566,15 @@ func (h *HTML) documentStylesheets(env *css.Env, warn func(string)) []*css.Style
 	return sheets
 }
 
+// repanic makes Render and WritePDF panic again on internal errors
+// instead of returning them (for fuzz tests).
+var repanic = false
+
 // Render lays out the document into pages.
 func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
 				panic(r)
 			}
 			doc, err = nil, fmt.Errorf("weasyprint: internal error: %v", r)
@@ -811,7 +815,7 @@ func loadFontFaces(lib *fonts.Library, faces []*css.FontFaceRule, f fetch.Fetche
 func (d *Document) WritePDF(w io.Writer) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
 				panic(r)
 			}
 			err = fmt.Errorf("weasyprint: internal error while drawing: %v", r)
@@ -825,7 +829,7 @@ func (d *Document) WritePDF(w io.Writer) (err error) {
 func (d *Document) WritePDFWithOptions(w io.Writer, o PDFOptions) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
 				panic(r)
 			}
 			err = fmt.Errorf("weasyprint: internal error while drawing: %v", r)

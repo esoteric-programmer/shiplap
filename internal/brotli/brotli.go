@@ -397,8 +397,24 @@ func Decode(data []byte) ([]byte, error) {
 	return DecodeSize(data, 0)
 }
 
-// DecodeSize decompresses a Brotli stream, with a hint of the output size.
+// ErrTooLarge is returned when the output would exceed the size limit.
+var ErrTooLarge = errors.New("brotli: output too large")
+
+// MaxOutput is the default limit of the output size (a few bytes of
+// Brotli data can expand to gigabytes).
+const MaxOutput = 256 << 20
+
+// DecodeSize decompresses a Brotli stream, with a hint of the output size,
+// which is also its maximum size when it is positive (MaxOutput otherwise).
 func DecodeSize(data []byte, sizeHint int) ([]byte, error) {
+	limit := sizeHint
+	if limit <= 0 || limit > MaxOutput {
+		limit = MaxOutput
+	}
+	return decode(data, min(sizeHint, 1<<24), limit)
+}
+
+func decode(data []byte, sizeHint, limit int) ([]byte, error) {
 	br := &bitReader{data: data}
 	// Window size.
 	var wbits uint
@@ -415,7 +431,7 @@ func DecodeSize(data []byte, sizeHint int) ([]byte, error) {
 		wbits = 17
 	}
 	maxBackward := (1 << wbits) - 16
-	out := make([]byte, 0, sizeHint)
+	out := make([]byte, 0, max(sizeHint, 0))
 	dist := [4]int{16, 15, 11, 4} // ring buffer, dist[idx&3] is the last
 	distIdx := 3
 	for {
@@ -450,6 +466,9 @@ func DecodeSize(data []byte, sizeHint int) ([]byte, error) {
 			continue
 		}
 		mlen := int(br.read(4*(uint(nibbles)+4))) + 1
+		if len(out)+mlen > limit {
+			return nil, ErrTooLarge
+		}
 		if !isLast && br.read(1) == 1 {
 			// Uncompressed block.
 			if !br.align() || br.pos+mlen > len(br.data) {

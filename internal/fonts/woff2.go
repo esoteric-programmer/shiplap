@@ -129,7 +129,7 @@ func decodeWOFF2(d []byte) ([]byte, error) {
 	r.u32() // length
 	numTables := r.u16()
 	r.u16() // reserved
-	totalSfnt := r.u32()
+	r.u32() // totalSfntSize
 	compressedLen := r.u32()
 	r.pos += 4 + 20 // versions, metadata and private blocks
 	tables := make([]*woff2Table, numTables)
@@ -185,7 +185,18 @@ func decodeWOFF2(d []byte) ([]byte, error) {
 	if r.err {
 		return nil, errWOFF2
 	}
-	data, err := brotli.DecodeSize(r.bytes(compressedLen), totalSfnt)
+	// The decompressed stream holds the (transformed) tables.
+	streamLen := 0
+	for _, t := range tables {
+		if t.transformLen < 0 || t.transformLen > brotli.MaxOutput {
+			return nil, errWOFF2
+		}
+		streamLen += t.transformLen
+	}
+	if streamLen <= 0 || streamLen > brotli.MaxOutput {
+		return nil, errWOFF2
+	}
+	data, err := brotli.DecodeSize(r.bytes(compressedLen), streamLen)
 	if err != nil || r.err {
 		return nil, errWOFF2
 	}

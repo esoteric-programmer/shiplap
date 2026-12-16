@@ -82,9 +82,16 @@ func le32(d []byte, o int) int { return int(binary.LittleEndian.Uint32(d[o:])) }
 func be16(d []byte, o int) int { return int(binary.BigEndian.Uint16(d[o:])) }
 func be32(d []byte, o int) int { return int(binary.BigEndian.Uint32(d[o:])) }
 
+// MaxPixels is the largest number of pixels of decoded images, like
+// Pillow's limit for decompression bombs (twice MAX_IMAGE_PIXELS).
+const MaxPixels = 2 * 89478485
+
+// maxPixels is MaxPixels, lowered by fuzz tests.
+var maxPixels = MaxPixels
+
 // checkSize rejects empty and huge images.
 func checkSize(w, h int) error {
-	if w <= 0 || h <= 0 || w > 1<<16 || h > 1<<16 || w*h > 1<<28 {
+	if w <= 0 || h <= 0 || w > 1<<16 || h > 1<<16 || w*h > maxPixels {
 		return errors.New("invalid image size")
 	}
 	return nil
