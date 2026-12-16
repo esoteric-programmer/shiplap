@@ -48,6 +48,58 @@ func DefaultURLFetcher(url string) ([]byte, string, string, error) {
 	return r.Data, r.MimeType, r.RedirectURL, nil
 }
 
+// Resource is a fetched resource, like the dict returned by WeasyPrint's
+// URL fetchers.
+type Resource struct {
+	Data []byte
+	// MIMEType is the MIME type of the data (may be empty).
+	MIMEType string
+	// Encoding is the character encoding of text resources, if known.
+	Encoding string
+	// RedirectedURL is the final URL of the resource (default the fetched
+	// URL), used to resolve the relative URLs it contains.
+	RedirectedURL string
+	// Filename is the file name of the resource, used for attachments.
+	Filename string
+}
+
+// ResourceFetcher fetches resources, like URLFetcher, but returns their
+// character encoding and file name too.
+type ResourceFetcher func(url string) (*Resource, error)
+
+// DefaultResourceFetcher fetches file:, data:, http: and https: URLs.
+func DefaultResourceFetcher(url string) (*Resource, error) {
+	r, err := fetch.Default(url)
+	if err != nil {
+		return nil, err
+	}
+	return publicResource(r), nil
+}
+
+func publicResource(r *fetch.Result) *Resource {
+	return &Resource{Data: r.Data, MIMEType: r.MimeType, Encoding: r.Encoding, RedirectedURL: r.RedirectURL, Filename: r.Filename}
+}
+
+func (f ResourceFetcher) internal() fetch.Fetcher {
+	if f == nil {
+		return fetch.Default
+	}
+	return func(u string) (*fetch.Result, error) {
+		r, err := f(u)
+		if err != nil {
+			return nil, err
+		}
+		if r == nil {
+			return nil, fmt.Errorf("no resource for %s", u)
+		}
+		red := r.RedirectedURL
+		if red == "" {
+			red = u
+		}
+		return &fetch.Result{Data: r.Data, MimeType: r.MIMEType, Encoding: r.Encoding, RedirectURL: red, Filename: r.Filename}, nil
+	}
+}
+
 func (f URLFetcher) internal() fetch.Fetcher {
 	if f == nil {
 		return fetch.Default
@@ -73,6 +125,17 @@ type HTML struct {
 	// URLFetcher fetches stylesheets, images and fonts (default fetches
 	// local files, data: URLs and HTTP(S)).
 	URLFetcher URLFetcher
+	// ResourceFetcher replaces URLFetcher when set, for fetchers that
+	// know the encoding or file name of resources.
+	ResourceFetcher ResourceFetcher
+}
+
+// fetcher returns the fetcher of the document.
+func (h *HTML) fetcher() fetch.Fetcher {
+	if h.ResourceFetcher != nil {
+		return h.ResourceFetcher.internal()
+	}
+	return h.URLFetcher.internal()
 }
 
 // HTMLFromString parses an HTML string. baseURL is used to resolve relative
@@ -117,6 +180,19 @@ func HTMLFromURL(url string, fetcher URLFetcher) (*HTML, error) {
 	return h, nil
 }
 
+// HTMLFromURLWithFetcher fetches and parses an HTML document with a
+// ResourceFetcher, used for its resources too.
+func HTMLFromURLWithFetcher(url string, fetcher ResourceFetcher) (*HTML, error) {
+	url = fetch.EnsureURL(url)
+	res, err := fetcher.internal()(url)
+	if err != nil {
+		return nil, err
+	}
+	h := newHTML(html.DecodeBytes(res.Data, res.Encoding), res.RedirectURL)
+	h.ResourceFetcher = fetcher
+	return h, nil
+}
+
 func newHTML(source, baseURL string) *HTML {
 	h := &HTML{root: html.Parse(source), BaseURL: baseURL, MediaType: "print"}
 	// <base href>.
@@ -150,6 +226,16 @@ func CSSFromFile(path string) (*CSS, error) {
 
 // CSSFromURL fetches a stylesheet.
 func CSSFromURL(url string, fetcher URLFetcher) (*CSS, error) {
+	url = fetch.EnsureURL(url)
+	res, err := fetcher.internal()(url)
+	if err != nil {
+		return nil, err
+	}
+	return &CSS{source: html.DecodeBytes(res.Data, res.Encoding), baseURL: res.RedirectURL}, nil
+}
+
+// CSSFromURLWithFetcher fetches a stylesheet with a ResourceFetcher.
+func CSSFromURLWithFetcher(url string, fetcher ResourceFetcher) (*CSS, error) {
 	url = fetch.EnsureURL(url)
 	res, err := fetcher.internal()(url)
 	if err != nil {
@@ -309,10 +395,12 @@ func PageSize(value string) ([2]float64, error) {
 
 // Document is a rendered document.
 type Document struct {
-	Pages    []*Page
+	// Pages are the pages written to PDF files. They may be removed,
+	// reordered or taken from other documents (see Copy).
+	Pages []*Page
+	// Metadata may be changed before writing PDF files.
 	Metadata Metadata
 
-	pages         []*layout.Page
 	shaper        *text.Shaper
 	images        *images.Cache
 	compress      bool
@@ -320,12 +408,6 @@ type Document struct {
 	warn          func(string)
 	colorProfiles map[string]*draw.ColorProfile
 	pdfOptions    PDFOptions
-}
-
-// Page is a rendered page.
-type Page struct {
-	// Width and Height are in CSS pixels (1/96 inch).
-	Width, Height float64
 }
 
 // Metadata is document metadata extracted from the HTML head.
@@ -501,7 +583,7 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	if warn == nil {
 		warn = func(string) {}
 	}
-	fetcher := h.URLFetcher.internal()
+	fetcher := h.fetcher()
 	media := h.MediaType
 	if media == "" {
 		media = "print"
@@ -616,11 +698,12 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 			layout.Dump(os.Stderr, p.Box, 0)
 		}
 	}
-	doc = &Document{Metadata: h.metadata(warn), pages: pages, shaper: shaper, images: imgs, compress: !opts.Uncompressed,
+	doc = &Document{Metadata: h.metadata(warn), shaper: shaper, images: imgs, compress: !opts.Uncompressed,
 		fetcher: fetcher, warn: warn, pdfOptions: opts.PDFOptions,
 		colorProfiles: loadColorProfiles(resolver.ColorProfiles, fetcher, warn)}
 	for _, p := range pages {
-		doc.Pages = append(doc.Pages, &Page{Width: p.Width, Height: p.Height})
+		p.Shaper, p.Images = shaper, imgs
+		doc.Pages = append(doc.Pages, newPage(p))
 	}
 	return doc, nil
 }
@@ -752,7 +835,11 @@ func (d *Document) WritePDFWithOptions(w io.Writer, o PDFOptions) (err error) {
 	if err != nil {
 		return err
 	}
-	return draw.Write(w, d.pages, d.shaper, d.images, do)
+	pages, err := d.layoutPages()
+	if err != nil {
+		return err
+	}
+	return draw.Write(w, pages, d.shaper, d.images, do)
 }
 
 // PDF returns the document as PDF bytes.

@@ -12,7 +12,7 @@ import (
 // lineWidths returns, per paragraph, the widths of its lines and the
 // available width.
 func lineWidths(d *Document) (lines [][]float64, avail []float64) {
-	for _, p := range d.pages {
+	for _, p := range d.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind != layout.KBlock || len(b.Children) == 0 || b.Children[0].Kind != layout.KLine {
 				return
@@ -135,7 +135,7 @@ func TestHyphenationRuleLayers(t *testing.T) {
 // hyphens added at breaks.
 func lineTexts(d *Document) [][]string {
 	var out [][]string
-	for _, p := range d.pages {
+	for _, p := range d.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind != layout.KBlock || len(b.Children) == 0 || b.Children[0].Kind != layout.KLine {
 				return
@@ -224,7 +224,7 @@ func TestPreWrapHangingSpaces(t *testing.T) {
 func TestTextAlignLastJustify(t *testing.T) {
 	doc, _ := render(t, `<style>@page{margin:0} body{margin:0}</style><p style="width:300px;text-align-last:justify">a b</p>`, nil)
 	var xs []float64
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KText {
 			xs = append(xs, b.X+b.W)
 		}
@@ -238,7 +238,7 @@ func TestTextAlignLastJustify(t *testing.T) {
 func TestOverflowWrapNowrap(t *testing.T) {
 	doc, _ := render(t, `<p style="width:50px;overflow-wrap:break-word;white-space:nowrap">aaaaaaaaaaaaaaaaaaaa</p>`, nil)
 	n := 0
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KLine {
 			n++
 		}
@@ -252,7 +252,7 @@ func TestOverflowWrapNowrap(t *testing.T) {
 func TestHyphensNoneSoftHyphen(t *testing.T) {
 	doc, _ := render(t, `<p style="width:3em;hyphens:none">aaaa&shy;bbbb&shy;cccc</p>`, nil)
 	n := 0
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KLine {
 			n++
 		}
@@ -267,7 +267,7 @@ func TestHyphensNoneSoftHyphen(t *testing.T) {
 func TestTextJustifyNoneAndLooseBreaks(t *testing.T) {
 	doc, _ := render(t, `<style>@page{margin:0} body{margin:0}</style><p style="width:300px;text-align-last:justify;text-justify:none">a b</p>`, nil)
 	var end float64
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KText {
 			end = math.Max(end, b.X+b.W)
 		}

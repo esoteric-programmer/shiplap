@@ -21,7 +21,7 @@ type placed struct {
 // page order (fragments of one element are all returned).
 func boxesByID(doc *Document) map[string][]placed {
 	out := map[string][]placed{}
-	for i, p := range doc.pages {
+	for i, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Element == nil || b.Anonymous || b.Kind == layout.KText || b.Kind == layout.KLine {
 				return
@@ -310,7 +310,7 @@ func TestCollapsedBorderSegments(t *testing.T) {
 <table style="border-collapse:collapse;border-left:10px solid black">
 <tr><td style="height:20px;width:30px"></td></tr><tr><td style="height:20px;width:30px"></td></tr></table>`, nil)
 	var table *layout.Box
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KTable {
 			table = b
 		}
@@ -429,7 +429,7 @@ func TestAnonymousTableTrailingSpace(t *testing.T) {
 <div><span id=s><span style="display:table-cell">a</span> <span style="display:table-cell">b</span> <span id=c>c</span></span></div>`, nil)
 	b := boxesByID(doc)
 	var table *layout.Box
-	doc.pages[0].Box.Descendants(func(bx *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(bx *layout.Box) {
 		if bx.Kind == layout.KTableWrapper {
 			table = bx
 		}
@@ -460,7 +460,7 @@ func TestFixedLayoutNarrowColumnPadding(t *testing.T) {
 func TestPreservedWhitespaceInTable(t *testing.T) {
 	doc, _ := render(t, "<div style=\"display:table;white-space:pre\">\n  <div style=\"display:table-row\">\n    <div style=\"display:table-cell\">a</div>\t <div style=\"display:table-cell\">b</div>\n  </div>\n</div>", nil)
 	var rows, cells int
-	doc.pages[0].Box.Descendants(func(bx *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(bx *layout.Box) {
 		switch bx.Kind {
 		case layout.KRow:
 			rows++
@@ -483,8 +483,8 @@ func TestMulticolBreaksFloatsAndPositioning(t *testing.T) {
 <div class=mc style="position:relative"><span id=p style="position:absolute;left:5px;top:7px">x</span>y</div>
 <p style="margin:0;height:20px"></p>
 <div style="columns:2;column-fill:auto;gap:0;width:100px;height:100px"><div style="display:table"><div style="height:60px"></div><div style="height:80px"></div></div></div>`, nil)
-	if len(doc.pages) != 1 {
-		t.Fatalf("%d pages, want 1", len(doc.pages))
+	if len(doc.lpages()) != 1 {
+		t.Fatalf("%d pages, want 1", len(doc.lpages()))
 	}
 	b := boxesByID(doc)
 	if a, bb := b["a"][0].box, b["b"][0].box; bb.X != a.X+100 || bb.Y != a.Y {
@@ -603,7 +603,7 @@ func TestCollapsedColumnGroupBorders(t *testing.T) {
 	doc, _ := render(t, `<table style="border-collapse:collapse"><colgroup style="border-top:3px solid"><col><col></colgroup>
 <tr><td style="width:20px;height:20px"></td><td style="width:20px"></td></tr></table>`, nil)
 	var table *layout.Box
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KTable {
 			table = b
 		}
@@ -634,8 +634,8 @@ func TestMarginsThroughPhantomLinesAndMonolithic(t *testing.T) {
 	if d := b["d"][0].box; d.H != 10 {
 		t.Errorf("min-content height %v, want 10", d.H)
 	}
-	if len(doc.pages) != 1 {
-		t.Errorf("%d pages, want 1 (monolithic box)", len(doc.pages))
+	if len(doc.lpages()) != 1 {
+		t.Errorf("%d pages, want 1 (monolithic box)", len(doc.lpages()))
 	}
 }
 
@@ -676,7 +676,7 @@ func TestBreakIntrinsicWidthAndFloatOnlyLine(t *testing.T) {
 	}
 	_ = b["f"]
 	var parent *layout.Box
-	doc.pages[0].Box.Descendants(func(x *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(x *layout.Box) {
 		if x.Kind == layout.KBlock && x.Style != nil && x.Style.Kw(css.PClear) == "both" {
 			parent = x
 		}
@@ -823,7 +823,7 @@ body{overflow:hidden;margin:0;font:10px/1 monospace} div{position:absolute;top:0
 <p>x</p><div id=a>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a</div>`, nil)
 	margins := 0
 	var root *layout.Box
-	for _, ch := range doc.pages[0].Box.Children {
+	for _, ch := range doc.lpages()[0].Box.Children {
 		if ch.Kind == layout.KMargin {
 			margins++
 		} else {
@@ -885,7 +885,7 @@ func TestSVGFontFace(t *testing.T) {
 func TestFirstLetterInheritsFirstLine(t *testing.T) {
 	doc, _ := render(t, `<style>p::first-line { color: blue } p::first-letter { color: inherit; font-size: 20px }</style><p>Hello</p>`, nil)
 	var found bool
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Pseudo == "first-letter" {
 				found = true

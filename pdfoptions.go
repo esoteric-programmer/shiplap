@@ -11,6 +11,7 @@ import (
 	"github.com/esoteric-programmer/weasyprint-go/internal/css"
 	"github.com/esoteric-programmer/weasyprint-go/internal/draw"
 	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
+	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
 )
 
 // PDFOptions control the PDF file, like the PDF options of WeasyPrint's
@@ -57,6 +58,10 @@ type PDFOptions struct {
 	// Zoom scales the pages in the PDF (1 by default). Like in
 	// WeasyPrint, physical CSS units are then "wrong".
 	Zoom float64
+	// Finisher, if set, is called before the PDF file is written, with the
+	// document and the PDF file, to change the file (like WeasyPrint's
+	// finisher argument of write_pdf).
+	Finisher func(doc *Document, file *PDFFile)
 	// CompressionLevel is the zlib level of compressed PDF streams, from
 	// 1 (fastest) to 9 (smallest, WeasyPrint's level); 0 means 5, which
 	// compresses almost as well as 9 in a fraction of the time. Streams
@@ -125,6 +130,30 @@ func NewURLFetcher(opts FetcherOptions) (URLFetcher, func() error) {
 	return fetcher, func() error { return first }
 }
 
+// NewResourceFetcher is NewURLFetcher returning a ResourceFetcher, which
+// keeps the encoding and file name of resources.
+func NewResourceFetcher(opts FetcherOptions) (ResourceFetcher, func() error) {
+	var first error
+	f := fetch.New(fetch.Options{
+		Timeout: opts.Timeout, AllowedProtocols: opts.AllowedProtocols,
+		NoRedirects: opts.NoHTTPRedirects, FailOnErrors: opts.FailOnHTTPErrors,
+		CacheDir: opts.CacheDir,
+		OnFatal: func(err error) {
+			if first == nil {
+				first = fmt.Errorf("%w: %v", ErrHTTP, err)
+			}
+		},
+	})
+	fetcher := func(url string) (*Resource, error) {
+		r, err := f(url)
+		if err != nil {
+			return nil, err
+		}
+		return publicResource(r), nil
+	}
+	return fetcher, func() error { return first }
+}
+
 // PDFVariants returns the names of the supported PDF variants.
 func PDFVariants() []string { return draw.VariantNames() }
 
@@ -154,6 +183,12 @@ func (d *Document) pdfDrawOptions(o *PDFOptions) (draw.Options, error) {
 		FullFonts:      o.FullFonts,
 		Hinting:        o.Hinting,
 		Zoom:           o.Zoom,
+	}
+	if o.Finisher != nil {
+		finisher := o.Finisher
+		do.Finisher = func(doc *pdf.Document, catalog, info pdf.Dict, pages []pdf.Ref) {
+			finisher(d, &PDFFile{doc: doc, catalog: catalog, info: info, pages: pages})
+		}
 	}
 	if o.CompressionLevel < 0 || o.CompressionLevel > 9 {
 		return do, fmt.Errorf("weasyprint: invalid compression level %d (1 to 9)", o.CompressionLevel)
@@ -221,6 +256,9 @@ func (d *Document) loadAttachment(a Attachment) (draw.Attachment, error) {
 			return da, err
 		}
 		da.Data, da.MimeType, da.URL = res.Data, res.MimeType, res.RedirectURL
+		if da.Name == "" {
+			da.Name = res.Filename
+		}
 		// Dates of local files, like WeasyPrint.
 		if !strings.Contains(a.URL, "://") && !strings.HasPrefix(a.URL, "data:") {
 			if st, err := os.Stat(a.URL); err == nil {

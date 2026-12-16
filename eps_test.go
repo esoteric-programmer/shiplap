@@ -17,7 +17,7 @@ func TestEPSImage(t *testing.T) {
 	doc, pdf := render(t, src, &Options{Uncompressed: true})
 	// The intrinsic size is the bounding box, one pixel per point.
 	var w, h float64
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Element != nil && b.Element.Tag == "img" {
 				w, h = b.W, b.H

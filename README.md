@@ -108,9 +108,42 @@ For debugging, `weasyprint.HyphenateWord(word, lang, opts)` returns how
 (character offsets), the hyphenated word ("Sil-ben-tren-nung"), the
 patterns used, the limits of `hyphenate-limit-chars: auto` and whether
 the word is an exception.
-`HTML.Render(opts)` returns a `*Document` with page sizes and metadata,
-which can then be written with `Document.WritePDF(w)` (or
-`WritePDFWithOptions` with other PDF options).
+`HTML.Render(opts)` returns a `*Document`, which can then be written with
+`Document.WritePDF(w)` (or `WritePDFWithOptions` with other PDF options).
+Like WeasyPrint's `Document`, it gives access to the rendered pages and
+the metadata before writing:
+
+- `Document.Pages` are the pages that are written. Each `Page` has its
+  size, its bleed, its anchors, its links (internal, external or
+  attachment, with their areas) and its bookmarks. The slice can be cut,
+  reordered or extended, and `Document.Copy(pages)` makes a document of
+  selected pages, which may come from several rendered documents, with
+  the metadata and options of the copied document:
+
+  ```go
+  all := docs[0].Copy(nil)
+  for _, d := range docs[1:] {
+  	all.Pages = append(all.Pages, d.Pages...)
+  }
+  all.Metadata.Title = "Collected reports"
+  err = all.WritePDF(w)
+  ```
+
+- `Document.Metadata` (title, authors, keywords, dates, attachments…) can
+  be changed before writing.
+- `Document.BookmarkTree()` nests the bookmarks of the pages by level,
+  and `Document.ResolveLinks()` returns the links of each page and the
+  internal links whose anchor is missing.
+- `PDFOptions.Finisher` is called with the document and the PDF file
+  before it is written, to change its catalog, its document information
+  or its other objects (`PDFDict`, `PDFName`, `PDFString`, `PDFStream`…),
+  like WeasyPrint's `finisher` argument:
+
+  ```go
+  opts.Finisher = func(d *weasyprint.Document, f *weasyprint.PDFFile) {
+  	f.Catalog()["PageLayout"] = weasyprint.PDFName("TwoColumnRight")
+  }
+  ```
 
 The PDF options of the command line are in `Options.PDFOptions`
 (embedded, so `opts.Variant = "pdf/a-3b"`, `opts.Tags = true`,
@@ -119,7 +152,13 @@ Relationship: "Data"}}`…), plus `Zoom`. A custom `URLFetcher` can be set
 on `HTML` to control how stylesheets, images and fonts are loaded;
 `weasyprint.NewURLFetcher(weasyprint.FetcherOptions{...})` returns the
 default fetcher with a timeout, allowed protocols, redirects, HTTP error
-handling and a cache folder.
+handling and a cache folder. A `ResourceFetcher` (`HTML.ResourceFetcher`,
+`HTMLFromURLWithFetcher`, `CSSFromURLWithFetcher`,
+`NewResourceFetcher`) returns a `Resource` with the character encoding of
+the data and its file name too, like the `encoding` and `filename` keys of
+WeasyPrint's URL fetchers: the encoding decodes HTML and stylesheets, the
+file name names attachments (the default fetcher takes it from the
+`Content-Disposition` header).
 
 ## Paper size
 

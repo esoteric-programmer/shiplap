@@ -31,7 +31,7 @@ func TestSVGViewBoxOnlySize(t *testing.T) {
 		`"H"`, `"`+svgURI(`height="40" viewBox="0 0 200 100"`)+`"`, `"N"`, `"`+svgURI(``)+`"`).Replace(src)
 	doc, _ := render(t, src, nil)
 	var got [][2]float64
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind == layout.KReplaced {
 				got = append(got, [2]float64{b.W, b.H})
@@ -68,7 +68,7 @@ func TestSVGSingleDimension(t *testing.T) {
 <div><img src="` + svgURI(`height="50"`) + `"></div><div><img src="` + svgURI(`width="80"`) + `"></div>`
 	doc, _ := render(t, src, nil)
 	var got [][2]float64
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Kind == layout.KReplaced {
 			got = append(got, [2]float64{b.W, b.H})
 		}

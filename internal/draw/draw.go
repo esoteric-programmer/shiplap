@@ -32,6 +32,9 @@ type Metadata struct {
 
 // Options controls PDF output.
 type Options struct {
+	// Finisher is called before the catalog and the document information
+	// dictionary are written, to change the PDF file.
+	Finisher func(doc *pdf.Document, catalog, info pdf.Dict, pages []pdf.Ref)
 	Compress bool
 	// CompressionLevel is the zlib level of compressed streams (1 to 9);
 	// 0 is pdf.DefaultCompressionLevel.
@@ -158,6 +161,12 @@ func Write(w io.Writer, pages []*layout.Page, shaper *text.Shaper, imgs *images.
 	var annots [][]pdf.Ref
 	for i, p := range pages {
 		annots = append(annots, nil)
+		if p.Shaper != nil {
+			r.shaper = p.Shaper
+		}
+		if p.Images != nil {
+			r.images = p.Images
+		}
 		r.drawPage(i, p, pagesRef)
 	}
 	_ = annots
@@ -176,7 +185,9 @@ func Write(w io.Writer, pages []*layout.Page, shaper *text.Shaper, imgs *images.
 			spec, ok := annotFiles[l.link.Target]
 			if !ok && opts.FetchAttachment != nil {
 				if att, ok := opts.FetchAttachment(l.link.Target); ok {
-					att.Name = l.box.Element.Get("download")
+					if dl := l.box.Element.Get("download"); dl != "" {
+						att.Name = dl
+					}
 					spec = r.writeAttachment(att).ref
 				}
 				annotFiles[l.link.Target] = spec
@@ -275,6 +286,12 @@ func Write(w io.Writer, pages []*layout.Page, shaper *text.Shaper, imgs *images.
 			}
 		}
 		r.applyVariant(v, catalog, info, annots)
+	}
+	if opts.Finisher != nil {
+		if info == nil {
+			info = pdf.Dict{}
+		}
+		opts.Finisher(r.doc, catalog, info, r.pageRefs)
 	}
 	rootRef := r.doc.Add(catalog)
 	var infoRef pdf.Ref

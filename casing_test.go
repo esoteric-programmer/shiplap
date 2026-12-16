@@ -10,7 +10,7 @@ import (
 // texts returns the text of the text boxes, per paragraph.
 func texts(d *Document) []string {
 	var out []string
-	for _, p := range d.pages {
+	for _, p := range d.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind == layout.KBlock && b.Element != nil && b.Element.Tag == "p" {
 				var sb strings.Builder
@@ -56,7 +56,7 @@ func TestSmallCapsEmulation(t *testing.T) {
 	// character, and "ß" as "SS".
 	doc, _ := render(t, `<p style="font:20px 'DejaVu Sans';font-variant-caps:small-caps">Ab ßC d</p>`, nil)
 	var sizes []float64
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind == layout.KText && b.Shaped != nil {
 				for _, g := range b.Shaped.Glyphs {
@@ -101,7 +101,7 @@ func TestCapitalSharpS(t *testing.T) {
 	}{{"de", 4}, {"en", 5}} {
 		doc, _ = render(t, `<p lang=`+c.lang+` style="font:20px 'DejaVu Sans';font-variant-caps:small-caps">Maße</p>`, nil)
 		n := 0
-		for _, p := range doc.pages {
+		for _, p := range doc.lpages() {
 			p.Box.Descendants(func(b *layout.Box) {
 				if b.Kind == layout.KText && b.Shaped != nil {
 					n += len(b.Shaped.Glyphs)

@@ -68,7 +68,7 @@ func TestLeftRightBlankPages(t *testing.T) {
 	if len(doc.Pages) != 5 {
 		t.Fatalf("got %d pages, want 5", len(doc.Pages))
 	}
-	if !doc.pages[1].Blank || !doc.pages[3].Blank || doc.pages[2].Blank {
+	if !doc.lpages()[1].Blank || !doc.lpages()[3].Blank || doc.lpages()[2].Blank {
 		t.Errorf("blank pages misplaced")
 	}
 }
@@ -111,7 +111,7 @@ func TestAutomaticHyphenation(t *testing.T) {
 <p>Internationalization representatives</p>`
 	doc, _ := render(t, src, nil)
 	hyphenated := 0
-	doc.pages[0].Box.Descendants(func(b *layout.Box) {
+	doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 		if b.Hyphen != "" {
 			hyphenated++
 		}
@@ -125,7 +125,7 @@ func TestAutomaticHyphenation(t *testing.T) {
 		`<html lang="en"><style>p { width: 60px; font-size: 12px }</style><p>Internationalization representatives</p>`,
 	} {
 		doc, _ := render(t, src, nil)
-		doc.pages[0].Box.Descendants(func(b *layout.Box) {
+		doc.lpages()[0].Box.Descendants(func(b *layout.Box) {
 			if b.Hyphen != "" {
 				t.Errorf("unexpected hyphenation in %q", src)
 			}
@@ -145,7 +145,7 @@ func TestFootnotes(t *testing.T) {
 	}
 	doc, _ := render(t, b.String(), nil)
 	notes := 0
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		var area *layout.Box
 		for _, ch := range p.Box.Children {
 			if strings.Contains(ch.AllText(), "Note for line") {
@@ -193,7 +193,7 @@ func TestMarginBoxesAndCounters(t *testing.T) {
 		t.Fatalf("got %d pages", len(doc.Pages))
 	}
 	found := 0
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		for _, ch := range p.Box.Children {
 			if ch.Kind == layout.KMargin && strings.Contains(ch.AllText(), "of 2") {
 				found++
@@ -315,7 +315,7 @@ func TestColumnSpanAll(t *testing.T) {
 			walk(ch)
 		}
 	}
-	walk(doc.pages[0].Box)
+	walk(doc.lpages()[0].Box)
 	if span == nil || len(cols) < 3 {
 		t.Fatalf("span %v, %d columns", span != nil, len(cols))
 	}

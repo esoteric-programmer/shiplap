@@ -10,7 +10,7 @@ import (
 // blockWidths returns the widths of the div boxes in document order.
 func blockWidths(d *Document) []float64 {
 	var ws []float64
-	for _, p := range d.pages {
+	for _, p := range d.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind == layout.KBlock && b.Element != nil && b.Element.Tag == "div" {
 				ws = append(ws, b.W)
@@ -57,7 +57,7 @@ func TestLogicalBorders(t *testing.T) {
 <div dir=rtl style="border-inline-start-width:4px;border-inline-start-style:dashed"></div>
 <div style="--s:solid;border-style:var(--s);border-width:2px"></div>`, nil)
 	var got [][4]float64
-	for _, p := range doc.pages {
+	for _, p := range doc.lpages() {
 		p.Box.Descendants(func(b *layout.Box) {
 			if b.Kind == layout.KBlock && b.Element != nil && b.Element.Tag == "div" {
 				got = append(got, [4]float64{b.BT, b.BR, b.BB, b.BL})

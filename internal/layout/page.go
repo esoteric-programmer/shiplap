@@ -1,6 +1,8 @@
 package layout
 
 import (
+	"github.com/esoteric-programmer/weasyprint-go/internal/images"
+	"github.com/esoteric-programmer/weasyprint-go/internal/text"
 	"math"
 	"strings"
 
@@ -17,6 +19,10 @@ type Page struct {
 	StringSets map[string][]string
 	Running    map[string][]*Box
 	Blank      bool
+	// Shaper and Images are those of the document of the page, used to
+	// draw it (pages of several documents can be drawn together).
+	Shaper *text.Shaper
+	Images *images.Cache
 }
 
 // A4 is the default page size, used when @page size is auto (CSS px).

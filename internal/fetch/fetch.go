@@ -25,6 +25,7 @@ type Result struct {
 	MimeType    string
 	Encoding    string // charset, if known
 	RedirectURL string // final URL after redirects
+	Filename    string // file name given by the server, if any
 }
 
 // Fetcher fetches the resource at the given absolute URL.
@@ -135,6 +136,9 @@ func fetchWith(rawURL string, o *Options) (*Result, error) {
 		}
 		mt, params, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 		r := &Result{Data: data, MimeType: mt, Encoding: params["charset"], RedirectURL: resp.Request.URL.String()}
+		if _, dp, err := mime.ParseMediaType(resp.Header.Get("Content-Disposition")); err == nil {
+			r.Filename = dp["filename"]
+		}
 		writeCache(o.CacheDir, rawURL, r)
 		return r, nil
 	}

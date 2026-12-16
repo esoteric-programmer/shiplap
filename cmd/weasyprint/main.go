@@ -176,7 +176,7 @@ func main() {
 			}
 		}
 	}
-	fetcher, httpErr := weasyprint.NewURLFetcher(fo)
+	fetcher, httpErr := weasyprint.NewResourceFetcher(fo)
 
 	var doc *weasyprint.HTML
 	var err error
@@ -184,7 +184,7 @@ func main() {
 	case input == "-":
 		doc, err = weasyprint.HTMLFromReader(os.Stdin, *encoding, *baseURL)
 	case strings.Contains(input, "://"):
-		doc, err = weasyprint.HTMLFromURL(input, fetcher)
+		doc, err = weasyprint.HTMLFromURLWithFetcher(input, fetcher)
 	default:
 		var data []byte
 		data, err = os.ReadFile(input)
@@ -200,12 +200,12 @@ func main() {
 		fail(1, err)
 	}
 	doc.MediaType = *media
-	doc.URLFetcher = fetcher
+	doc.ResourceFetcher = fetcher
 	opts := &weasyprint.Options{PresentationalHints: *hints, Uncompressed: *uncompressed}
 	for _, s := range *stylesheets {
 		var sheet *weasyprint.CSS
 		if strings.Contains(s, "://") {
-			sheet, err = weasyprint.CSSFromURL(s, fetcher)
+			sheet, err = weasyprint.CSSFromURLWithFetcher(s, fetcher)
 		} else {
 			sheet, err = weasyprint.CSSFromFile(s)
 		}
