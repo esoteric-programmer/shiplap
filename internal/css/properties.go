@@ -1400,7 +1400,7 @@ var (
 	PMarginBreak          = def("margin-break", false, Keyword("auto"), kw("auto", "keep", "discard"))
 	PFontLanguageOverride = def("font-language-override", true, Keyword("normal"), parseFontLanguageOverride)
 	PColorScheme          = def("color-scheme", true, Keyword("normal"), parseColorScheme)
-	PImageOrientation     = def("image-orientation", false, Keyword("from-image"), parseImageOrientation)
+	PImageOrientation     = def("image-orientation", true, Keyword("from-image"), parseImageOrientation)
 	PBorderImageSource    = def("border-image-source", false, Keyword("none"), parseBorderImageSource)
 	PBorderImageSlice     = def("border-image-slice", false, defaultBorderImageSlice, parseBorderImageSlice)
 	PBorderImageWidth     = def("border-image-width", false, []Value{Number(1), Number(1), Number(1), Number(1)}, parseBorderImageWidth)
