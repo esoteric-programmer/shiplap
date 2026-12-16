@@ -207,9 +207,3 @@ func (f *PDFFile) Get(ref PDFRef) any { return f.doc.Get(ref) }
 
 // Set replaces an indirect object.
 func (f *PDFFile) Set(ref PDFRef, obj any) { f.doc.Set(ref, obj) }
-
-// lpages returns the layout pages of the document, for tests.
-func (d *Document) lpages() []*layout.Page {
-	pages, _ := d.layoutPages()
-	return pages
-}
