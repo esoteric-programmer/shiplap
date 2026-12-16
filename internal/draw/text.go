@@ -225,8 +225,9 @@ func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 	cv.drawDecorations(b, decos, baseline, true)
 }
 
-func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, baseline float64, through bool) {
+func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, textBaseline float64, through bool) {
 	for _, d := range decos {
+		baseline := textBaseline
 		if (d.line == "line-through") != through || d.line == "blink" {
 			continue
 		}
@@ -234,19 +235,25 @@ func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, baseline fl
 		if m.UnderlineThick == 0 {
 			m = cv.r.shaper.PrimaryMetrics(b.Spec)
 		}
+		size := b.Spec.Size
+		if d.placed {
+			// Decorations keep the position of the decorating box
+			// across descendants with other fonts or vertical-align.
+			m, size, baseline = d.metrics, d.size, d.baseline
+		}
 		thick := m.UnderlineThick
 		if l, ok := d.thickness.(css.Length); ok {
-			thick = l.Resolve(b.Spec.Size)
+			thick = l.Resolve(size)
 		}
 		if thick <= 0 {
-			thick = b.Spec.Size / 16
+			thick = size / 16
 		}
 		var y float64
 		switch d.line {
 		case "underline":
 			y = baseline + m.UnderlinePos + thick/2
 			if l, ok := d.src.Get(css.PTextUnderlineOffset).(css.Length); ok {
-				y = baseline + l.Resolve(b.Spec.Size) + thick/2
+				y = baseline + l.Resolve(size) + thick/2
 			}
 		case "overline":
 			y = baseline - m.Ascent + thick/2

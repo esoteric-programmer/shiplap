@@ -1081,12 +1081,37 @@ type decoration struct {
 	style     string
 	thickness css.Value
 	src       *css.Style
+	// The position and thickness of the line come from the decorating
+	// box (its baseline and first available font), once known.
+	placed   bool
+	baseline float64
+	metrics  text.Metrics
+	size     float64
+}
+
+// placeDecorations sets the position of the decorations of s that have
+// none yet to the baseline y.
+func (cv *canvas) placeDecorations(decos []decoration, y float64) []decoration {
+	out := decos
+	copied := false
+	for i, d := range decos {
+		if d.placed {
+			continue
+		}
+		if !copied {
+			out = append([]decoration{}, decos...)
+			copied = true
+		}
+		spec := layout.SpecFor(d.src)
+		out[i].placed, out[i].baseline, out[i].metrics, out[i].size = true, y, cv.r.shaper.PrimaryMetrics(spec), spec.Size
+	}
+	return out
 }
 
 func decorationsOf(s *css.Style) []decoration {
 	var out []decoration
 	for _, l := range s.TextDecorations() {
-		out = append(out, decoration{l, s.Color(css.PTextDecorationColor), s.Kw(css.PTextDecorationStyle), s.Get(css.PTextDecorationThickness), s})
+		out = append(out, decoration{line: l, color: s.Color(css.PTextDecorationColor), style: s.Kw(css.PTextDecorationStyle), thickness: s.Get(css.PTextDecorationThickness), src: s})
 	}
 	return out
 }
@@ -1107,13 +1132,14 @@ func (cv *canvas) paintInlines(b *layout.Box, isRoot bool, decos []decoration) {
 		return
 	case layout.KInline:
 		cv.backgroundAndBorder(b)
-		decos = append(append([]decoration{}, decos...), decorationsOf(b.Style)...)
+		decos = cv.placeDecorations(append(append([]decoration{}, decos...), decorationsOf(b.Style)...), b.Y+b.Baseline)
 	case layout.KReplaced:
 		if !b.IsInline {
 			cv.drawReplaced(b)
 		}
 		return
 	case layout.KLine:
+		decos = cv.placeDecorations(decos, b.Y+b.Baseline)
 		savedX := cv.lineX
 		cv.lineX = b.X
 		defer func() { cv.lineX = savedX }()
