@@ -1274,6 +1274,26 @@ func (ctx *computeCtx) computeContent(v Value) Value {
 // finish applies the interdependent display/position/float rules.
 func (ctx *computeCtx) finish(c *cascaded) {
 	s := ctx.style
+	// text-align: match-parent computes to the parent's alignment, with
+	// start and end resolved against the parent's direction.
+	for _, id := range []PropID{PTextAlignAll, PTextAlignLast} {
+		if s.Kw(id) != "match-parent" {
+			continue
+		}
+		p := ctx.parent
+		if p == nil {
+			s.vals[id] = Keyword("start")
+			continue
+		}
+		v, rtl := p.Kw(id), p.Kw(PDirection) == "rtl"
+		switch v {
+		case "start", "match-parent":
+			v = map[bool]string{false: "left", true: "right"}[rtl]
+		case "end":
+			v = map[bool]string{false: "right", true: "left"}[rtl]
+		}
+		s.vals[id] = Keyword(v)
+	}
 	pos := s.Kw(PPosition)
 	_, running := s.vals[PPosition].(Running)
 	_, note := s.vals[PPosition].(Note)
