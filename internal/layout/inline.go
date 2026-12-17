@@ -48,6 +48,15 @@ func SpecFor(s *css.Style) text.Spec {
 		}
 	}
 	spec.NoOpticalSizing = s.Kw(css.PFontOpticalSizing) == "none"
+	// font-synthesis.
+	spec.NoSynthBold = s.Kw(css.PFontSynthesisWeight) == "none"
+	switch s.Kw(css.PFontSynthesisStyle) {
+	case "none":
+		spec.NoSynthSlant = true
+	case "oblique-only":
+		spec.NoSynthSlant = s.Kw(css.PFontStyle) != "oblique"
+	}
+	spec.NoSynthCaps = s.Kw(css.PFontSynthesisSmallCaps) == "none"
 	alt := s.Get(css.PFontVariantAlternates)
 	for _, f := range css.FontFeatures(s.Kw(css.PFontKerning), s.Get(css.PFontVariantLigatures), s.Get(css.PFontVariantPosition),
 		s.Get(css.PFontVariantCaps), s.Get(css.PFontVariantNumeric), alt, s.Get(css.PFontVariantEastAsian),

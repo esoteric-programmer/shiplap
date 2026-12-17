@@ -121,16 +121,20 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 	for _, r := range runs {
 		name, _ := cv.fontName(r.face.Font)
 		cv.c.SetFont(name, r.size)
-		skew := 0.0
-		if r.face.SynthItalic {
-			skew = -0.2
+		if m := r.face.SynthMatrix; r.face.SynthItalic {
+			// Slanted like fontconfig's matrix (text space is y-up).
+			cv.c.SetTextMatrix(m[0], -m[2], m[1], -m[3], r.x, y+r.y)
+		} else {
+			cv.c.SetTextMatrix(1, 0, 0, -1, r.x, y+r.y)
 		}
-		cv.c.SetTextMatrix(1, 0, skew, -1, r.x, y+r.y)
 		if r.face.SynthBold {
+			// Emboldened like FreeType's FT_GlyphSlot_Embolden (used by
+			// cairo): outlines grow by 1/24 em.
 			cv.c.SetTextRender(2)
 			stroke := cv.filterColor(color)
 			cv.c.SetStrokeRGB(stroke.R, stroke.G, stroke.B)
-			cv.c.SetLineWidth(r.size * 0.035)
+			cv.c.SetLineWidth(r.size / 24)
+			cv.c.SetLineJoin(1)
 		} else {
 			cv.c.SetTextRender(0)
 		}

@@ -1158,7 +1158,7 @@ func StretchPercent(class int) float64 {
 // WithVariations returns a face drawing the instance of a variable face
 // at axis values.
 func (f *Face) WithVariations(v map[string]float64) *Face {
-	nf := &Face{Info: f.Info, lib: f.lib, Variations: v, SynthBold: f.SynthBold, SynthItalic: f.SynthItalic}
+	nf := &Face{Info: f.Info, lib: f.lib, Variations: v, SynthBold: f.SynthBold, SynthItalic: f.SynthItalic, SynthMatrix: f.SynthMatrix}
 	if f.lib == nil && f.Font != nil {
 		nf.Font = f.Font.Instance(v)
 	}

@@ -261,7 +261,7 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	// uppercased by the full case mappings ("ß" → "SS").
 	emulated := func(i int) bool {
 		f := runeFace[i]
-		return caps != "" && f != nil && getCaps(f, runScript[i], level(i)%2 == 1).emulated
+		return caps != "" && !spec.NoSynthCaps && f != nil && getCaps(f, runScript[i], level(i)%2 == 1).emulated
 	}
 	var mapped map[int][]rune // expanded case mappings, by rune index
 	german := isGerman(spec.Lang)

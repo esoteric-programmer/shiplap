@@ -38,8 +38,11 @@ type Spec struct {
 	// NoOpticalSizing is font-optical-sizing: none.
 	Variations      map[string]float64
 	NoOpticalSizing bool
-	RTL             bool   // base direction of the text
-	Lang            string // language of the text
+	// NoSynthBold, NoSynthSlant and NoSynthCaps disable synthetic bold,
+	// oblique and small caps (font-synthesis).
+	NoSynthBold, NoSynthSlant, NoSynthCaps bool
+	RTL                                    bool   // base direction of the text
+	Lang                                   string // language of the text
 }
 
 func (s Spec) key() string {
@@ -61,6 +64,13 @@ func (s Spec) key() string {
 		b.WriteString("n")
 	}
 	b.WriteString(fonts.VariationKey(s.Variations))
+	for _, f := range []bool{s.NoSynthBold, s.NoSynthSlant, s.NoSynthCaps} {
+		if f {
+			b.WriteByte('S')
+		} else {
+			b.WriteByte('s')
+		}
+	}
 	return b.String()
 }
 
@@ -158,7 +168,7 @@ func (s *Shaper) fallback(spec Spec, r rune, req fonts.Request) *fonts.Face {
 	if face == nil {
 		face = s.Lib.Fallback(r, req)
 	}
-	face = vary(face, spec)
+	face = s.prepare(face, spec)
 	s.mu.Lock()
 	s.fallbacks[key] = face
 	s.mu.Unlock()
@@ -207,7 +217,7 @@ func (s *Shaper) facesKey(spec Spec, key string) []*fonts.Face {
 		for _, fam := range ordered {
 			if f := s.Lib.ResolveLazy(fam.Name, req); f != nil && !seen[f.Info] {
 				seen[f.Info] = true
-				out = append(out, vary(f, spec))
+				out = append(out, s.prepare(f, spec))
 				strong = append(strong, fam.Strong)
 				if len(out) >= 12 {
 					break
@@ -218,13 +228,13 @@ func (s *Shaper) facesKey(spec Spec, key string) []*fonts.Face {
 		for _, fam := range spec.Families {
 			if f := s.Lib.Resolve(fam, req); f != nil && !seen[f.Info] {
 				seen[f.Info] = true
-				out = append(out, vary(f, spec))
+				out = append(out, s.prepare(f, spec))
 			}
 		}
 	}
 	if len(out) == 0 {
 		if f := s.Lib.Resolve("serif", req); f != nil {
-			out = append(out, vary(f, spec))
+			out = append(out, s.prepare(f, spec))
 		}
 	}
 	for len(strong) < len(out) {
@@ -561,6 +571,36 @@ func pangoUnits(v float64) float64 {
 // vary returns the instance of a variable face for a spec: the weight,
 // width, italic and optical size axes follow the font properties (as
 // CSS Fonts 4 and fontconfig set them), then font-variation-settings.
+// prepare returns a face selected for spec as an instance of variable
+// fonts, with the synthetic bold and oblique decided like fontconfig
+// (see fonts.Library.Synthesis).
+func (s *Shaper) prepare(f *fonts.Face, spec Spec) *fonts.Face {
+	f = vary(f, spec)
+	if f == nil || f.Info == nil {
+		return f
+	}
+	weight := float64(f.Info.Weight)
+	if w, ok := f.Variations["wght"]; ok {
+		if lo, hi, ok := f.Info.AxisRange("wght"); ok {
+			weight = math.Max(lo, math.Min(hi, w))
+		}
+	}
+	italic := f.Info.Italic || f.Variations["ital"] >= 1 || f.Variations["slnt"] != 0
+	req := float64(spec.Weight)
+	if req == 0 {
+		req = 400
+	}
+	bold, m := s.Lib.Synthesis(f.Info, weight, italic, req, spec.Italic)
+	bold = bold && !spec.NoSynthBold
+	if spec.NoSynthSlant {
+		m = [4]float64{1, 0, 0, 1}
+	}
+	if !bold && m == [4]float64{1, 0, 0, 1} {
+		return f
+	}
+	return f.WithSynthesis(bold, m)
+}
+
 func vary(f *fonts.Face, spec Spec) *fonts.Face {
 	if f == nil || f.Info == nil || len(f.Info.Axes) == 0 {
 		return f

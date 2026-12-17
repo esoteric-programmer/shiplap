@@ -388,6 +388,34 @@ func init() {
 		}
 		return []PropValue{{PTextWrapMode, mode}, {PTextWrapStyle, style}}, true
 	})
+	shorthand("font-synthesis", []PropID{PFontSynthesisWeight, PFontSynthesisStyle, PFontSynthesisSmallCaps, PFontSynthesisPosition}, func(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {
+		ts = RemoveWS(ts)
+		if len(ts) == 0 {
+			return nil, false
+		}
+		on := map[string]bool{}
+		if t, ok := single(ts); !ok || t.Type != TIdent || t.Value != "none" {
+			for _, t := range ts {
+				if t.Type != TIdent || on[t.Value] {
+					return nil, false
+				}
+				switch t.Value {
+				case "weight", "style", "small-caps", "position":
+					on[t.Value] = true
+				default:
+					return nil, false
+				}
+			}
+		}
+		val := func(k string) Value {
+			if on[k] {
+				return Keyword("auto")
+			}
+			return Keyword("none")
+		}
+		return []PropValue{{PFontSynthesisWeight, val("weight")}, {PFontSynthesisStyle, val("style")},
+			{PFontSynthesisSmallCaps, val("small-caps")}, {PFontSynthesisPosition, val("position")}}, true
+	})
 	shorthand("font-variant", []PropID{PFontVariantLigatures, PFontVariantCaps, PFontVariantAlternates, PFontVariantNumeric, PFontVariantEastAsian, PFontVariantPosition}, expandFontVariant)
 	shorthand("font", []PropID{PFontStyle, PFontVariantCaps, PFontWeight, PFontStretch, PFontSize, PLineHeight, PFontFamily}, expandFont)
 	shorthand("flex", []PropID{PFlexGrow, PFlexShrink, PFlexBasis}, func(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {

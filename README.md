@@ -437,7 +437,15 @@ system's fontconfig rules (aliases, generic families, metric-compatible
 substitutes, `<dir>` font directories), and per-character fallback
 follows the same order, by script and language; elsewhere a built-in
 table is used. Color emoji fonts (CBDT/PNG, like Noto Color Emoji) are
-drawn as images. As in WeasyPrint, bold and italic are not synthesized.
+drawn as images. Fonts without the requested bold or italic face are
+emboldened and slanted when fontconfig's synthesis flags ask for it, as
+Pango does for cairo: the system's `<match target="font">` rules setting
+`embolden` and `matrix` (`90-synthetic.conf`: bold for requested weights
+from 700 on fonts up to 500, a 0.2 slant for italic and oblique) decide,
+or the same rules without fontconfig; outlines grow by 1/24 em like
+FreeType's emboldening, and advances are kept. `font-synthesis` (and its
+`-weight`, `-style`, `-small-caps` longhands) turns this off, and small caps
+emulation with it.
 `@font-face` supports TTF, OTF, TTC, WOFF and WOFF2 (including
 collections) sources and `local()`.
 
@@ -491,7 +499,9 @@ isolates, as CSS Text requires), `place-items`/
 option, gzip-compressed (SVGZ) images, WOFF2 font collections, the
 functions of `font-variant-alternates` (`stylistic()`, `styleset()`,
 `character-variant()`, `swash()`, `ornaments()`, `annotation()`) with
-`@font-feature-values`.
+`@font-feature-values`, synthetic bold and oblique for fonts lacking them
+(WeasyPrint writes the glyphs of the regular face: Pango's synthesis
+flags are lost) and `font-synthesis`.
 
 `text-wrap-style: pretty` (and `text-wrap`, `text-wrap-mode`,
 `hyphenate-limit-lines`), ignored by WeasyPrint, breaks lines like TeX
@@ -821,9 +831,9 @@ needing JavaScript excluded (757):
 | `css/css-images` | 425 | 254 (60%) | 107 (25%) | 152 | 5 |
 | `css/css-multicol` | 404 | 131 (32%) | 119 (29%) | 21 | 9 |
 | `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
-| `css/css-sizing` | 572 | 242 (42%) | 138 (24%) | 111 | 7 |
+| `css/css-sizing` | 572 | 268 (47%) | 138 (24%) | 137 | 7 |
 | `css/css-text` | 1452 | 941 (65%) | 717 (49%) | 243 | 19 |
-| total | 11158 | 7271 (65%) | 6431 (58%) | 946 | 106 |
+| total | 11158 | 7297 (65%) | 6431 (58%) | 972 | 106 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

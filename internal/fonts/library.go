@@ -737,10 +737,14 @@ func filterBest(faces []*FaceInfo, score func(*FaceInfo) float64) []*FaceInfo {
 
 // Face is a selected font with synthesis flags.
 type Face struct {
-	Font        *Font
-	Info        *FaceInfo
+	Font *Font
+	Info *FaceInfo
+	// SynthBold tells whether the glyphs are emboldened, SynthItalic
+	// whether they are slanted by SynthMatrix (xx, xy, yx, yy, as in
+	// fontconfig), for fonts lacking the requested weight or style.
 	SynthBold   bool
 	SynthItalic bool
+	SynthMatrix [4]float64
 	// Variations are the axis values of an instance of a variable font.
 	Variations map[string]float64
 
@@ -814,10 +818,20 @@ func (l *Library) resolveFaces(faces []*FaceInfo, req Request) *Face {
 	if f == nil {
 		return nil
 	}
-	face := &Face{Font: f, Info: fi}
-	// Like WeasyPrint, which writes the real glyphs of fonts to PDF, bold
-	// and italic are not synthesized.
-	return face
+	return &Face{Font: f, Info: fi}
+}
+
+// WithSynthesis returns the face with synthetic bold and slant.
+func (f *Face) WithSynthesis(bold bool, matrix [4]float64) *Face {
+	nf := &Face{Info: f.Info, lib: f.lib, Variations: f.Variations, SynthBold: bold,
+		SynthItalic: matrix != [4]float64{1, 0, 0, 1}, SynthMatrix: matrix}
+	if f.lib == nil || f.Font != nil {
+		nf.Font = f.Font
+		if f.lib != nil {
+			nf.once.Do(func() {})
+		}
+	}
+	return nf
 }
 
 // Fallback finds a face covering rune r.

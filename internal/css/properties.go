@@ -1293,7 +1293,13 @@ var (
 	PFontOpticalSizing     = def("font-optical-sizing", true, Keyword("auto"), parseFontOpticalSizing)
 	PFontFeatureSettings   = def("font-feature-settings", true, Keyword("normal"), parseFontFeatures)
 	PFontKerning           = def("font-kerning", true, Keyword("auto"), kw("auto", "normal", "none"))
-	PLineHeight            = def("line-height", true, Keyword("normal"), parseLineHeight)
+	// font-synthesis longhands (CSS Fonts 4): whether bold, oblique and
+	// small caps are synthesized for fonts without them.
+	PFontSynthesisWeight    = def("font-synthesis-weight", true, Keyword("auto"), kw("auto", "none"))
+	PFontSynthesisStyle     = def("font-synthesis-style", true, Keyword("auto"), kw("auto", "none", "oblique-only"))
+	PFontSynthesisSmallCaps = def("font-synthesis-small-caps", true, Keyword("auto"), kw("auto", "none"))
+	PFontSynthesisPosition  = def("font-synthesis-position", true, Keyword("auto"), kw("auto", "none"))
+	PLineHeight             = def("line-height", true, Keyword("normal"), parseLineHeight)
 
 	PTextAlignAll            = def("text-align-all", true, Keyword("start"), parseTextAlign)
 	PTextAlignLast           = def("text-align-last", true, Keyword("auto"), kw("auto", "left", "right", "center", "justify", "start", "end", "match-parent"))

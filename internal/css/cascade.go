@@ -774,7 +774,8 @@ func (s *Style) ResolveColor(v Value) Color {
 // before the others.
 var fontProps = []PropID{PFontFamily, PFontStyle, PFontWeight, PFontStretch, PLang, PFontLanguageOverride,
 	PFontVariantCaps, PFontVariantLigatures, PFontVariantPosition, PFontVariantNumeric, PFontVariantAlternates,
-	PFontVariantEastAsian, PFontFeatureSettings, PFontVariationSettings, PFontOpticalSizing, PFontKerning}
+	PFontVariantEastAsian, PFontFeatureSettings, PFontVariationSettings, PFontOpticalSizing, PFontKerning,
+	PFontSynthesisWeight, PFontSynthesisStyle, PFontSynthesisSmallCaps, PFontSynthesisPosition}
 
 func (r *Resolver) compute(c *cascaded, parent *Style, elem *html.Node, pseudo string) *Style {
 	s := &Style{vals: make([]Value, len(Props)), Pseudo: pseudo, Element: elem}

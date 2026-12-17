@@ -537,6 +537,7 @@ func (c *Content) SetFillRGB(r, g, b float64)   { c.nums("rg", r, g, b) }
 func (c *Content) SetStrokeRGB(r, g, b float64) { c.nums("RG", r, g, b) }
 func (c *Content) SetLineWidth(w float64)       { c.nums("w", w) }
 func (c *Content) SetLineCap(v int)             { c.nums("J", float64(v)) }
+func (c *Content) SetLineJoin(v int)            { c.nums("j", float64(v)) }
 func (c *Content) SetDash(dash []float64, phase float64) {
 	c.WriteString(string(Serialize(dash)))
 	c.WriteByte(' ')

@@ -42,6 +42,9 @@ type fcRule struct {
 // FontConfig holds the family substitution rules of a fontconfig setup.
 type FontConfig struct {
 	rules []fcRule
+	// synth are the <match target="font"> rules setting the synthesis
+	// flags (embolden, matrix) of the matched fonts.
+	synth []synthRule
 	// Dirs are the font directories declared with <dir>.
 	Dirs []string
 
@@ -203,6 +206,21 @@ func (fc *FontConfig) loadFile(path string, seen map[string]bool, depth int) boo
 	return true
 }
 
+// parseConfig reads rules from a configuration document.
+func (fc *FontConfig) parseConfig(data string) {
+	dec := xml.NewDecoder(strings.NewReader(data))
+	dec.Strict = false
+	var root xmlNode
+	if err := dec.Decode(&root); err != nil {
+		return
+	}
+	for i := range root.Children {
+		if n := &root.Children[i]; n.XMLName.Local == "match" {
+			fc.addMatch(n)
+		}
+	}
+}
+
 func familyStrings(n *xmlNode, tag string) []string {
 	var out []string
 	for i := range n.Children {
@@ -248,7 +266,10 @@ func (fc *FontConfig) addAlias(n *xmlNode) {
 }
 
 func (fc *FontConfig) addMatch(n *xmlNode) {
-	if t := n.attr("target", "pattern"); t != "pattern" {
+	if t := n.attr("target", "pattern"); t == "font" {
+		fc.addSynthRule(n)
+		return
+	} else if t != "pattern" {
 		return
 	}
 	var r fcRule
