@@ -126,6 +126,11 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 	// Vertical.
 	hAuto := math.IsNaN(box.H)
 	mtAuto, mbAuto := math.IsNaN(box.MT), math.IsNaN(box.MB)
+	intrinsicH := false
+	switch box.Style.Kw(css.PHeight) {
+	case "min-content", "max-content", "fit-content":
+		intrinsicH = !isReplaced
+	}
 	box.MT, box.MB = nanTo0(box.MT), nanTo0(box.MB)
 	var y float64
 	yMode := "top"
@@ -138,18 +143,18 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 		avail := cbH - (top + bottom + box.H + pbH + box.MT + box.MB)
 		switch {
 		case mtAuto && mbAuto:
-			// (Without room, the top margin is zero, CSS Position 3.)
-			if avail >= 0 {
-				box.MT, box.MB = avail/2, avail/2
-			} else {
-				box.MT, box.MB = 0, avail
-			}
+			box.MT, box.MB = avail/2, avail/2
 		case mtAuto:
 			box.MT = avail
 		case mbAuto:
 			box.MB = avail
 		}
 		y = cbY + top
+	case tok && bok && hAuto && intrinsicH:
+		// min-content, max-content and fit-content heights are the
+		// content height (the auto margins are resolved after layout).
+		y = cbY + top
+		yMode = "intrinsic"
 	case tok && bok && hAuto:
 		box.H = math.Max(0, cbH-top-bottom-pbH-box.MT-box.MB)
 		y = cbY + top
@@ -202,6 +207,23 @@ func (c *Context) absoluteLayout(ph *Box, cb *Box, fixed *absList) {
 	}
 	if yMode == "bottom" {
 		nb.Translate(0, cbY+cbH-bottom-nb.MarginHeight()-nb.Y)
+	}
+	if yMode == "intrinsic" && (mtAuto || mbAuto) {
+		avail := cbH - top - bottom - nb.MarginHeight()
+		// (The margin box stays at the top inset: the top margin moves
+		// the border box.)
+		switch {
+		case mtAuto && mbAuto:
+			nb.Translate(0, avail/2)
+			nb.Y -= avail / 2
+			nb.MT, nb.MB = avail/2, avail/2
+		case mtAuto:
+			nb.Translate(0, avail)
+			nb.Y -= avail
+			nb.MT = avail
+		default:
+			nb.MB = avail
+		}
 	}
 	*ph = *nb
 	ph.IsAbsPlaceholder = false
