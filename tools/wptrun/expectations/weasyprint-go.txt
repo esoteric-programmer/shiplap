@@ -11176,7 +11176,7 @@ css/css-text/text-spacing-trim/text-spacing-trim-start-002.html	PASS
 css/css-text/text-spacing-trim/text-spacing-trim-start-oof-001.html	SKIP
 css/css-text/text-spacing-trim/text-spacing-trim-subset-001.html	SKIP
 css/css-text/text-spacing-trim/text-spacing-trim-trim-all-001.html	SKIP
-css/css-text/text-stroke-width-subpixel.html	FAIL
+css/css-text/text-stroke-width-subpixel.html	PASS
 css/css-text/text-transform/math/text-transform-math-auto-001.html	FAIL
 css/css-text/text-transform/math/text-transform-math-auto-002.html	FAIL
 css/css-text/text-transform/text-transform-capitalize-001.html	PASS

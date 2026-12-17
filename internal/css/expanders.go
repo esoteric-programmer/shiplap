@@ -22,35 +22,38 @@ func shorthand(name string, longhands []PropID, f expandFunc) {
 }
 
 var aliases = map[string]string{
-	"word-wrap":                  "overflow-wrap",
-	"-weasy-hyphens":             "hyphens",
-	"-webkit-hyphens":            "hyphens",
-	"-moz-hyphens":               "hyphens",
-	"-ms-hyphens":                "hyphens",
-	"grid-gap":                   "gap",
-	"grid-row-gap":               "row-gap",
-	"grid-column-gap":            "column-gap",
-	"-webkit-box-sizing":         "box-sizing",
-	"-moz-box-sizing":            "box-sizing",
-	"-webkit-transform":          "transform",
-	"-webkit-transform-origin":   "transform-origin",
-	"-weasy-bookmark-level":      "bookmark-level",
-	"-weasy-bookmark-label":      "bookmark-label",
-	"-weasy-link":                "link",
-	"-weasy-anchor":              "anchor",
-	"-weasy-string-set":          "string-set",
-	"-weasy-text-align-last":     "text-align-last",
-	"-webkit-filter":             "filter",
-	"-webkit-mask":               "mask",
-	"-webkit-mask-image":         "mask-image",
-	"-webkit-mask-repeat":        "mask-repeat",
-	"-webkit-mask-position":      "mask-position",
-	"-webkit-mask-size":          "mask-size",
-	"-webkit-mask-clip":          "mask-clip",
-	"-webkit-mask-origin":        "mask-origin",
-	"-webkit-print-color-adjust": "",
-	"print-color-adjust":         "",
-	"color-adjust":               "",
+	"word-wrap":                      "overflow-wrap",
+	"-weasy-hyphens":                 "hyphens",
+	"-webkit-hyphens":                "hyphens",
+	"-webkit-text-emphasis-style":    "text-emphasis-style",
+	"-webkit-text-emphasis-color":    "text-emphasis-color",
+	"-webkit-text-emphasis-position": "text-emphasis-position",
+	"-moz-hyphens":                   "hyphens",
+	"-ms-hyphens":                    "hyphens",
+	"grid-gap":                       "gap",
+	"grid-row-gap":                   "row-gap",
+	"grid-column-gap":                "column-gap",
+	"-webkit-box-sizing":             "box-sizing",
+	"-moz-box-sizing":                "box-sizing",
+	"-webkit-transform":              "transform",
+	"-webkit-transform-origin":       "transform-origin",
+	"-weasy-bookmark-level":          "bookmark-level",
+	"-weasy-bookmark-label":          "bookmark-label",
+	"-weasy-link":                    "link",
+	"-weasy-anchor":                  "anchor",
+	"-weasy-string-set":              "string-set",
+	"-weasy-text-align-last":         "text-align-last",
+	"-webkit-filter":                 "filter",
+	"-webkit-mask":                   "mask",
+	"-webkit-mask-image":             "mask-image",
+	"-webkit-mask-repeat":            "mask-repeat",
+	"-webkit-mask-position":          "mask-position",
+	"-webkit-mask-size":              "mask-size",
+	"-webkit-mask-clip":              "mask-clip",
+	"-webkit-mask-origin":            "mask-origin",
+	"-webkit-print-color-adjust":     "",
+	"print-color-adjust":             "",
+	"color-adjust":                   "",
 }
 
 func sides(prefix, suffix string) []PropID {
@@ -388,6 +391,58 @@ func init() {
 		}
 		return []PropValue{{PTextWrapMode, mode}, {PTextWrapStyle, style}}, true
 	})
+	shorthand("text-emphasis", []PropID{PTextEmphasisStyle, PTextEmphasisColor}, func(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {
+		ts = RemoveWS(ts)
+		var style, color Value
+		var styleTokens []Token
+		for _, t := range ts {
+			if v := Props[PTextEmphasisColor].Parse([]Token{t}, ctx); v != nil && color == nil && (t.Type != TIdent || emphasisMarks[t.Value] == [2]string{}) {
+				color = v
+			} else {
+				styleTokens = append(styleTokens, t)
+			}
+		}
+		if len(styleTokens) > 0 {
+			if style = parseEmphasisStyle(styleTokens, ctx); style == nil {
+				return nil, false
+			}
+		}
+		if style == nil && color == nil {
+			return nil, false
+		}
+		if style == nil {
+			style = Keyword("none")
+		}
+		if color == nil {
+			color = Keyword("currentcolor")
+		}
+		return []PropValue{{PTextEmphasisStyle, style}, {PTextEmphasisColor, color}}, true
+	})
+	shorthand("-webkit-text-emphasis", []PropID{PTextEmphasisStyle, PTextEmphasisColor}, expanders["text-emphasis"])
+	shorthand("-webkit-text-stroke", []PropID{PWebkitTextStrokeWidth, PWebkitTextStrokeColor}, func(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {
+		ts = RemoveWS(ts)
+		var width, color Value
+		for _, t := range ts {
+			one := []Token{t}
+			if v := Props[PWebkitTextStrokeWidth].Parse(one, ctx); v != nil && width == nil {
+				width = v
+			} else if v := Props[PWebkitTextStrokeColor].Parse(one, ctx); v != nil && color == nil {
+				color = v
+			} else {
+				return nil, false
+			}
+		}
+		if len(ts) == 0 {
+			return nil, false
+		}
+		if width == nil {
+			width = Px(0)
+		}
+		if color == nil {
+			color = Keyword("currentcolor")
+		}
+		return []PropValue{{PWebkitTextStrokeWidth, width}, {PWebkitTextStrokeColor, color}}, true
+	})
 	shorthand("font-synthesis", []PropID{PFontSynthesisWeight, PFontSynthesisStyle, PFontSynthesisSmallCaps, PFontSynthesisPosition}, func(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {
 		ts = RemoveWS(ts)
 		if len(ts) == 0 {
@@ -606,6 +661,13 @@ func expandFont(ts []Token, ctx *ParseCtx) ([]PropValue, bool) {
 		if t.IsIdent("normal") {
 			continue
 		}
+		if t.IsIdent("oblique") && i+1 < len(ts) && style == nil {
+			if v := parseFontStyle(ts[i:i+2], ctx); v != nil {
+				style = v
+				i++
+				continue
+			}
+		}
 		if v := Props[PFontStyle].Parse(one, ctx); v != nil && style == nil {
 			style = v
 		} else if t.Type == TIdent && t.Value == "small-caps" && variant == nil {
@@ -813,7 +875,8 @@ func ExpandDeclaration(name string, value []Token, ctx *ParseCtx) []PropValue {
 	}
 	if strings.HasPrefix(name, "-") && !strings.HasPrefix(name, "--") {
 		// Unknown vendor prefix.
-		if _, ok := propIndex[name]; !ok {
+		_, long := propIndex[name]
+		if _, short := shorthands[name]; !long && !short {
 			return nil
 		}
 	}

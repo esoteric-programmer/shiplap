@@ -337,6 +337,27 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 			extra = getCaps(r.face, r.script, rtl).feats
 		}
 		plan := planFor(r.face, r.script, rtl, extra)
+		// Emulated superscripts and subscripts, like Firefox: reduced
+		// sizes (0.82 up to 20px, 2/3 from 45px) raised by 0.34 em or
+		// lowered by 0.2 em.
+		shift := 0.0
+		if spec.Position != "" && !spec.NoSynthPosition {
+			tag := map[string]string{"super": "sups", "sub": "subs"}[spec.Position]
+			if tag != "" && !plan.HasFeature(tag) {
+				ratio := 0.82
+				if spec.Size > 45 {
+					ratio = 2.0 / 3
+				} else if spec.Size > 20 {
+					ratio = 0.82 + (spec.Size-20)/25*(2.0/3-0.82)
+				}
+				shift = 0.34 * spec.Size
+				if spec.Position == "sub" {
+					shift = -0.2 * spec.Size
+				}
+				size *= ratio
+			}
+		}
+		firstGlyph := len(sh.Glyphs)
 		in := otl.Input{Runes: shapeText[r.start:r.end], Offset: r.start, Size: size}
 		// Expanded case mappings: shaped from offset 0, the clusters
 		// mapped back to the original characters.
@@ -399,6 +420,11 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 				Advance: float64(og.XAdvance) / k, XOff: float64(og.XOffset) / k, YOff: float64(og.YOffset) / k,
 				Start: og.Cluster, Char: char, Mirrored: og.Mirrored,
 				Mapped: r.small && (shapeText[og.Cluster] != runes[og.Cluster] || mapped[og.Cluster] != nil)})
+		}
+		if shift != 0 {
+			for gi := firstGlyph; gi < len(sh.Glyphs); gi++ {
+				sh.Glyphs[gi].YOff += shift
+			}
 		}
 	}
 	gl := sh.Glyphs

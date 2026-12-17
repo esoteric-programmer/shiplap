@@ -15,12 +15,14 @@ import (
 
 // SpecFor returns the text spec of a style.
 func SpecFor(s *css.Style) text.Spec {
+	fontStyle, angle := s.FontStyle()
 	spec := text.Spec{
+		Italic:   fontStyle != "normal",
 		Families: s.FontFamily(),
 		Weight:   int(s.Num(css.PFontWeight)),
-		Italic:   s.Kw(css.PFontStyle) != "normal",
-		Size:     s.FontSize(),
-		RTL:      s.Kw(css.PDirection) == "rtl",
+
+		Size: s.FontSize(),
+		RTL:  s.Kw(css.PDirection) == "rtl",
 	}
 	if o, ok := s.Get(css.PFontLanguageOverride).(css.Str); ok {
 		// An OpenType language system tag.
@@ -54,9 +56,16 @@ func SpecFor(s *css.Style) text.Spec {
 	case "none":
 		spec.NoSynthSlant = true
 	case "oblique-only":
-		spec.NoSynthSlant = s.Kw(css.PFontStyle) != "oblique"
+		spec.NoSynthSlant = fontStyle != "oblique"
+	}
+	if _, ok := s.Get(css.PFontStyle).(css.Oblique); ok {
+		spec.ObliqueAngle = angle
 	}
 	spec.NoSynthCaps = s.Kw(css.PFontSynthesisSmallCaps) == "none"
+	if p := s.Kw(css.PFontVariantPosition); p == "sub" || p == "super" {
+		spec.Position = p
+	}
+	spec.NoSynthPosition = s.Kw(css.PFontSynthesisPosition) == "none"
 	alt := s.Get(css.PFontVariantAlternates)
 	for _, f := range css.FontFeatures(s.Kw(css.PFontKerning), s.Get(css.PFontVariantLigatures), s.Get(css.PFontVariantPosition),
 		s.Get(css.PFontVariantCaps), s.Get(css.PFontVariantNumeric), alt, s.Get(css.PFontVariantEastAsian),

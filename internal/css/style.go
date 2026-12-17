@@ -324,3 +324,22 @@ func (s *Style) Transforms() []Transform {
 	}
 	return nil
 }
+
+// FontStyle returns "normal", "italic" or "oblique", and the angle of
+// oblique in degrees (14 for the oblique keyword, CSS Fonts 4), with
+// "oblique 0deg" giving "normal".
+func (s *Style) FontStyle() (string, float64) {
+	switch v := s.vals[PFontStyle].(type) {
+	case Oblique:
+		if v == 0 {
+			return "normal", 0
+		}
+		return "oblique", float64(v)
+	case Keyword:
+		if v == "oblique" {
+			return "oblique", 14
+		}
+		return string(v), 0
+	}
+	return "normal", 0
+}

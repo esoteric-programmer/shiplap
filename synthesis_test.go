@@ -25,7 +25,8 @@ func TestSyntheticBoldItalic(t *testing.T) {
 		{"font-weight: bold; font-style: italic; font-synthesis: none", false, false},
 		{"font-weight: bold; font-style: italic; font-synthesis: style", false, true},
 		{"font-style: italic; font-synthesis-style: oblique-only", false, false},
-		{"font-weight: 600", false, false},
+		{"font-weight: 600", true, false},
+		{"font-weight: 500", false, false},
 	} {
 		_, pdf := render(t, face+`<p style="`+c.style+`">Hello</p>`, &Options{Uncompressed: true})
 		if got := bytes.Contains(pdf, []byte("2 Tr")); got != c.bold {

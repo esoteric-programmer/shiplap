@@ -1049,6 +1049,11 @@ func (ctx *computeCtx) computeValue(id PropID, v Value, c *cascaded) Value {
 			return Px(ctx.length(l, ctx.fontSize).Resolve(ctx.fontSize))
 		}
 		return v
+	case PWebkitTextStrokeWidth:
+		if k, ok := v.(Keyword); ok {
+			return Px(borderWidthKeywords[string(k)])
+		}
+		return ctx.length(v.(Length), ctx.fontSize)
 	case PBorderTopWidth, PBorderRightWidth, PBorderBottomWidth, PBorderLeftWidth, POutlineWidth, PColumnRuleWidth:
 		var styleID PropID
 		switch id {
@@ -1076,7 +1081,8 @@ func (ctx *computeCtx) computeValue(id PropID, v Value, c *cascaded) Value {
 		}
 		return ctx.length(v.(Length), ctx.fontSize)
 	case PBorderTopColor, PBorderRightColor, PBorderBottomColor, PBorderLeftColor,
-		POutlineColor, PTextDecorationColor, PColumnRuleColor, PBackgroundColor:
+		POutlineColor, PTextDecorationColor, PColumnRuleColor, PBackgroundColor,
+		PWebkitTextStrokeColor, PWebkitTextFillColor, PTextEmphasisColor:
 		// currentcolor computes to itself (CSS Color 4): it is resolved
 		// with the color of the element using it, also when inherited.
 		if ld, ok := v.(LightDark); ok {

@@ -17,9 +17,12 @@ import (
 
 // Spec describes the font and spacing used to shape text.
 type Spec struct {
-	Families      []string
-	Weight        int
-	Italic        bool
+	Families []string
+	Weight   int
+	Italic   bool
+	// ObliqueAngle is the angle of font-style: oblique <angle> (degrees),
+	// 0 for italic and for the oblique keyword.
+	ObliqueAngle  float64
 	Stretch       int
 	Size          float64 // px
 	LetterSpacing float64
@@ -41,8 +44,13 @@ type Spec struct {
 	// NoSynthBold, NoSynthSlant and NoSynthCaps disable synthetic bold,
 	// oblique and small caps (font-synthesis).
 	NoSynthBold, NoSynthSlant, NoSynthCaps bool
-	RTL                                    bool   // base direction of the text
-	Lang                                   string // language of the text
+	// Position is font-variant-position ("sub", "super" or ""): without
+	// the font's subs or sups features, glyphs are scaled and shifted
+	// like Firefox does, unless NoSynthPosition (font-synthesis).
+	Position        string
+	NoSynthPosition bool
+	RTL             bool   // base direction of the text
+	Lang            string // language of the text
 }
 
 func (s Spec) key() string {
@@ -56,6 +64,9 @@ func (s Spec) key() string {
 	b.WriteString(s.Lang)
 	if s.Italic {
 		b.WriteString("i")
+		if s.ObliqueAngle != 0 {
+			b.WriteString(strconv.FormatFloat(s.ObliqueAngle, 'g', 6, 64))
+		}
 	}
 	b.WriteString(itoa(s.Stretch))
 	// Variable fonts: optical size and variation settings.
@@ -64,7 +75,8 @@ func (s Spec) key() string {
 		b.WriteString("n")
 	}
 	b.WriteString(fonts.VariationKey(s.Variations))
-	for _, f := range []bool{s.NoSynthBold, s.NoSynthSlant, s.NoSynthCaps} {
+	b.WriteString(s.Position)
+	for _, f := range []bool{s.NoSynthBold, s.NoSynthSlant, s.NoSynthCaps, s.NoSynthPosition} {
 		if f {
 			b.WriteByte('S')
 		} else {
@@ -599,6 +611,9 @@ func (s *Shaper) prepare(f *fonts.Face, spec Spec) *fonts.Face {
 	bold = bold && !spec.NoSynthBold
 	if spec.NoSynthSlant {
 		m = [4]float64{1, 0, 0, 1}
+	} else if m != [4]float64{1, 0, 0, 1} && spec.ObliqueAngle != 0 {
+		// An explicit oblique angle replaces fontconfig's slant.
+		m[1] = math.Tan(spec.ObliqueAngle * math.Pi / 180)
 	}
 	if !bold && m == [4]float64{1, 0, 0, 1} {
 		return f
@@ -628,8 +643,12 @@ func vary(f *fonts.Face, spec Spec) *fonts.Face {
 	if spec.Italic {
 		if _, hi, ok := fi.AxisRange("ital"); ok && hi >= 1 {
 			v["ital"] = 1
-		} else if lo, _, ok := fi.AxisRange("slnt"); ok && !fi.Italic {
-			v["slnt"] = math.Max(lo, -14)
+		} else if lo, hi, ok := fi.AxisRange("slnt"); ok && !fi.Italic {
+			angle := 14.0
+			if spec.ObliqueAngle != 0 {
+				angle = spec.ObliqueAngle
+			}
+			v["slnt"] = math.Max(lo, math.Min(hi, -angle))
 		}
 	}
 	for k, val := range spec.Variations {

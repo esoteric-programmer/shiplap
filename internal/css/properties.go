@@ -3,6 +3,7 @@ package css
 import (
 	"math"
 	"strings"
+	"unicode"
 )
 
 // PropID identifies a longhand property.
@@ -1280,7 +1281,7 @@ var (
 
 	PFontFamily            = def("font-family", true, []string{"serif"}, parseFontFamily)
 	PFontSize              = def("font-size", true, Px(16), parseFontSize)
-	PFontStyle             = def("font-style", true, Keyword("normal"), kw("normal", "italic", "oblique"))
+	PFontStyle             = def("font-style", true, Keyword("normal"), parseFontStyle)
 	PFontWeight            = def("font-weight", true, Number(400), parseFontWeight)
 	PFontStretch           = def("font-stretch", true, Keyword("normal"), kw("normal", "ultra-condensed", "extra-condensed", "condensed", "semi-condensed", "semi-expanded", "expanded", "extra-expanded", "ultra-expanded"))
 	PFontVariantCaps       = def("font-variant-caps", true, Keyword("normal"), kw("normal", "small-caps", "all-small-caps", "petite-caps", "all-petite-caps", "unicase", "titling-caps"))
@@ -1310,25 +1311,36 @@ var (
 	PTextDecorationStyle     = def("text-decoration-style", false, Keyword("solid"), kw("solid", "double", "dotted", "dashed", "wavy"))
 	PTextDecorationThickness = def("text-decoration-thickness", false, Keyword("auto"), lengthKw(false, true, "auto", "from-font"))
 	PTextUnderlineOffset     = def("text-underline-offset", true, Keyword("auto"), lengthKw(true, true, "auto"))
-	PTextShadow              = def("text-shadow", true, Keyword("none"), parseShadows)
-	PTextOverflow            = def("text-overflow", false, Keyword("clip"), kw("clip", "ellipsis"))
-	PLetterSpacing           = def("letter-spacing", true, Keyword("normal"), parseSpacing)
-	PWordSpacing             = def("word-spacing", true, Keyword("normal"), parseSpacing)
-	PWhiteSpace              = def("white-space", true, Keyword("normal"), kw("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"))
-	PVerticalAlign           = def("vertical-align", false, Keyword("baseline"), parseVerticalAlign)
-	PDirection               = def("direction", true, Keyword("ltr"), kw("ltr", "rtl"))
-	PUnicodeBidi             = def("unicode-bidi", false, Keyword("normal"), kw("normal", "embed", "isolate", "bidi-override", "isolate-override", "plaintext"))
-	PHyphens                 = def("hyphens", true, Keyword("manual"), kw("none", "manual", "auto"))
-	PHyphenateCharacter      = def("hyphenate-character", true, Str("‐"), parseHyphenateCharacter)
-	POverflowWrap            = def("overflow-wrap", true, Keyword("normal"), kw("normal", "break-word", "anywhere"))
-	PWordBreak               = def("word-break", true, Keyword("normal"), kw("normal", "break-all", "keep-all", "break-word"))
-	PTabSize                 = def("tab-size", true, Number(8), parseTabSize)
-	PHyphenateLimitZone      = def("hyphenate-limit-zone", true, Px(0), lengthKw(false, true))
-	PHyphenateLimitChars     = def("hyphenate-limit-chars", true, LimitChars{-1, -1, -1}, parseHyphenateLimitChars)
-	PHyphenateLimitLines     = def("hyphenate-limit-lines", true, Keyword("no-limit"), parseHyphenateLimitLines)
-	PTextWrapMode            = def("text-wrap-mode", true, Keyword("wrap"), kw("wrap", "nowrap"))
-	PTextWrapStyle           = def("text-wrap-style", true, Keyword("auto"), kw("auto", "balance", "stable", "pretty"))
-	PLang                    = def("lang", true, Keyword("none"), func(ts []Token, _ *ParseCtx) Value {
+	PTextUnderlinePosition   = def("text-underline-position", true, Keyword("auto"), parseUnderlinePosition)
+	PTextDecorationSkipInk   = def("text-decoration-skip-ink", true, Keyword("auto"), kw("auto", "none", "all"))
+	// Emphasis marks (CSS Text Decoration 3).
+	PTextEmphasisStyle    = def("text-emphasis-style", true, Keyword("none"), parseEmphasisStyle)
+	PTextEmphasisColor    = def("text-emphasis-color", true, Keyword("currentcolor"), parseColorProp)
+	PTextEmphasisPosition = def("text-emphasis-position", true, Keyword("over"), parseEmphasisPosition)
+	PTextShadow           = def("text-shadow", true, Keyword("none"), parseShadows)
+	// Outlined text (-webkit-text-stroke, CSS Fill and Stroke 3 as
+	// implemented by browsers) and its fill color.
+	PWebkitTextStrokeWidth = def("-webkit-text-stroke-width", true, Px(0), parseBorderWidth)
+	PWebkitTextStrokeColor = def("-webkit-text-stroke-color", true, Keyword("currentcolor"), parseColorProp)
+	PWebkitTextFillColor   = def("-webkit-text-fill-color", true, Keyword("currentcolor"), parseColorProp)
+	PTextOverflow          = def("text-overflow", false, Keyword("clip"), kw("clip", "ellipsis"))
+	PLetterSpacing         = def("letter-spacing", true, Keyword("normal"), parseSpacing)
+	PWordSpacing           = def("word-spacing", true, Keyword("normal"), parseSpacing)
+	PWhiteSpace            = def("white-space", true, Keyword("normal"), kw("normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"))
+	PVerticalAlign         = def("vertical-align", false, Keyword("baseline"), parseVerticalAlign)
+	PDirection             = def("direction", true, Keyword("ltr"), kw("ltr", "rtl"))
+	PUnicodeBidi           = def("unicode-bidi", false, Keyword("normal"), kw("normal", "embed", "isolate", "bidi-override", "isolate-override", "plaintext"))
+	PHyphens               = def("hyphens", true, Keyword("manual"), kw("none", "manual", "auto"))
+	PHyphenateCharacter    = def("hyphenate-character", true, Str("‐"), parseHyphenateCharacter)
+	POverflowWrap          = def("overflow-wrap", true, Keyword("normal"), kw("normal", "break-word", "anywhere"))
+	PWordBreak             = def("word-break", true, Keyword("normal"), kw("normal", "break-all", "keep-all", "break-word"))
+	PTabSize               = def("tab-size", true, Number(8), parseTabSize)
+	PHyphenateLimitZone    = def("hyphenate-limit-zone", true, Px(0), lengthKw(false, true))
+	PHyphenateLimitChars   = def("hyphenate-limit-chars", true, LimitChars{-1, -1, -1}, parseHyphenateLimitChars)
+	PHyphenateLimitLines   = def("hyphenate-limit-lines", true, Keyword("no-limit"), parseHyphenateLimitLines)
+	PTextWrapMode          = def("text-wrap-mode", true, Keyword("wrap"), kw("wrap", "nowrap"))
+	PTextWrapStyle         = def("text-wrap-style", true, Keyword("auto"), kw("auto", "balance", "stable", "pretty"))
+	PLang                  = def("lang", true, Keyword("none"), func(ts []Token, _ *ParseCtx) Value {
 		if t, ok := single(ts); ok && t.Type == TString {
 			return Str(t.Value)
 		}
@@ -1715,4 +1727,144 @@ func parseBorderImageRepeat(ts []Token, _ *ParseCtx) Value {
 		r[1] = r[0]
 	}
 	return r
+}
+
+// Oblique is the value of font-style: oblique <angle> (in degrees; the
+// oblique keyword alone stays a keyword).
+type Oblique float64
+
+func parseFontStyle(ts []Token, ctx *ParseCtx) Value {
+	ts = RemoveWS(ts)
+	if len(ts) == 1 && ts[0].Type == TIdent {
+		switch ts[0].Value {
+		case "normal", "italic", "oblique":
+			return Keyword(ts[0].Value)
+		}
+	}
+	if len(ts) == 2 && ts[0].IsIdent("oblique") {
+		if rad, ok := angleToRad(ts[1]); ok {
+			deg := rad * 180 / math.Pi
+			if deg < -90 || deg > 90 {
+				return nil
+			}
+			return Oblique(deg)
+		}
+	}
+	return nil
+}
+
+// parseUnderlinePosition parses text-underline-position: auto,
+// from-font, under, left, right, or under/from-font with left or right
+// (left and right only matter in vertical writing modes, keeping the
+// horizontal position).
+func parseUnderlinePosition(ts []Token, _ *ParseCtx) Value {
+	ts = RemoveWS(ts)
+	var horiz, vert string
+	for _, t := range ts {
+		if t.Type != TIdent {
+			return nil
+		}
+		switch t.Value {
+		case "auto":
+			if len(ts) != 1 {
+				return nil
+			}
+			return Keyword("auto")
+		case "from-font", "under":
+			if horiz != "" {
+				return nil
+			}
+			horiz = t.Value
+		case "left", "right":
+			if vert != "" {
+				return nil
+			}
+			vert = t.Value
+		default:
+			return nil
+		}
+	}
+	if horiz == "" {
+		if vert == "" {
+			return nil
+		}
+		horiz = "auto"
+	}
+	return Keyword(horiz)
+}
+
+// EmphasisMark is a computed text-emphasis-style: the mark drawn over
+// or under each character.
+type EmphasisMark string
+
+var emphasisMarks = map[string][2]string{
+	"dot": {"\u2022", "\u25e6"}, "circle": {"\u25cf", "\u25cb"}, "double-circle": {"\u25c9", "\u25ce"},
+	"triangle": {"\u25b2", "\u25b3"}, "sesame": {"\ufe45", "\ufe46"},
+}
+
+func parseEmphasisStyle(ts []Token, _ *ParseCtx) Value {
+	ts = RemoveWS(ts)
+	if len(ts) == 1 {
+		switch t := ts[0]; {
+		case t.IsIdent("none"):
+			return Keyword("none")
+		case t.Type == TString:
+			// The first grapheme cluster of the string.
+			r := []rune(t.Value)
+			if len(r) == 0 {
+				return Keyword("none")
+			}
+			end := 1
+			for end < len(r) && (unicode.Is(unicode.Mn, r[end]) || unicode.Is(unicode.Me, r[end]) || r[end] == 0x200d || unicode.Is(unicode.Variation_Selector, r[end])) {
+				end++
+			}
+			return EmphasisMark(string(r[:end]))
+		}
+	}
+	fill, shape := "", ""
+	for _, t := range ts {
+		if t.Type != TIdent {
+			return nil
+		}
+		switch {
+		case (t.Value == "filled" || t.Value == "open") && fill == "":
+			fill = t.Value
+		case emphasisMarks[t.Value] != [2]string{} && shape == "":
+			shape = t.Value
+		default:
+			return nil
+		}
+	}
+	if fill == "" && shape == "" {
+		return nil
+	}
+	if shape == "" {
+		shape = "circle" // (sesame in vertical writing modes)
+	}
+	m := emphasisMarks[shape]
+	if fill == "open" {
+		return EmphasisMark(m[1])
+	}
+	return EmphasisMark(m[0])
+}
+
+// parseEmphasisPosition parses [over | under] && [right | left]?,
+// keeping over or under (right and left are for vertical writing modes).
+func parseEmphasisPosition(ts []Token, _ *ParseCtx) Value {
+	ts = RemoveWS(ts)
+	var vert, horiz string
+	for _, t := range ts {
+		switch {
+		case (t.IsIdent("over") || t.IsIdent("under")) && vert == "":
+			vert = t.Value
+		case (t.IsIdent("right") || t.IsIdent("left")) && horiz == "":
+			horiz = t.Value
+		default:
+			return nil
+		}
+	}
+	if vert == "" {
+		return nil
+	}
+	return Keyword(vert)
 }

@@ -499,6 +499,13 @@ func (r *Renderer) outlines(pages []*layout.Page) pdf.Ref {
 // ---------------------------------------------------------------- canvas
 
 type canvas struct {
+	// textStroke is the outline of the text being drawn, textAlpha the
+	// fill and stroke alphas set while drawing glyphs.
+	textStroke textStroke
+	textAlpha  [2]float64
+	// inkGlyphs are the glyphs of the text being drawn, for underlines
+	// skipping their ink.
+	inkGlyphs []inkGlyph
 	// pageBox is the page being drawn.
 	pageBox *layout.Box
 	// imageRendering is the image-rendering of the images being drawn

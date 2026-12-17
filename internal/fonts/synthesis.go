@@ -184,10 +184,16 @@ var defaultSynthesis = sync.OnceValue(func() *FontConfig {
 // Synthesis tells whether a face of the given weight and slant, selected
 // for the requested CSS weight and style, is emboldened, and the matrix
 // (xx, xy, yx, yy) slanting it, according to the fontconfig rules.
+//
+// Like browsers, weights from 600 ask for bold: fontconfig's rules only
+// embolden from 700, so 600 to 699 are tested as 700.
 func (l *Library) Synthesis(fi *FaceInfo, weight float64, italic bool, reqWeight float64, reqItalic bool) (bool, [4]float64) {
 	fc := l.fontConfig()
 	if fc == nil {
 		fc = defaultSynthesis()
+	}
+	if reqWeight >= 600 && reqWeight < 700 {
+		reqWeight = 700
 	}
 	return fc.synthesis(fi, weight, italic, reqWeight, reqItalic)
 }

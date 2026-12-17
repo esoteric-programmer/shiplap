@@ -284,6 +284,19 @@ linear/radial/repeating gradients (with color hints and transparency),
   `hyphenate-limit-chars`, `hyphenate-limit-zone`; LaTeX's patterns for
   about 70 languages are built in, see below), `overflow-wrap`,
   `word-break`, `tab-size`, all `vertical-align` values, inline blocks.
+* Text decoration and effects: `text-decoration` (`underline`,
+  `overline`, `line-through`; `solid`, `double`, `dotted`, `dashed`,
+  `wavy`; color, `text-decoration-thickness`, `text-underline-offset`),
+  kept at the position of the decorating box across descendants;
+  `text-underline-position` (`auto`, `from-font`, `under`),
+  `text-decoration-skip-ink` (underlines and overlines leave gaps around
+  the glyphs crossing them, by default like browsers), emphasis marks
+  (`text-emphasis`, `-style` with the filled and open dots, circles,
+  double circles, triangles, sesames or a string, `-color`, `-position`
+  over or under; the marks do not enlarge lines), `text-shadow`, outlined
+  text (`-webkit-text-stroke`, `-webkit-text-fill-color`), and
+  `font-style: oblique <angle>` (the `slnt` axis of variable fonts, or a
+  synthetic slant).
 * OpenType shaping with GSUB, GPOS and GDEF, ported from HarfBuzz 8.3
   (the version WeasyPrint uses through Pango): the shapers for Arabic and
   the other joining scripts, the Indic scripts (Devanagari, Bengali,
@@ -300,6 +313,10 @@ linear/radial/repeating gradients (with color hints and transparency),
   `font-variant-ligatures`/`-position`/`-caps`/`-numeric`/`-alternates`/
   `-east-asian`, `font-kerning`, `font-language-override`, and the
   `font-variant` and `font-feature-settings` descriptors of `@font-face`.
+  Superscripts and subscripts of `font-variant-position` are emulated
+  like Firefox for fonts without `sups` or `subs` (0.82 times the size up
+  to 20px, 2/3 from 45px, raised by 0.34 em or lowered by 0.2 em), unless
+  `font-synthesis-position: none`.
   Code ligatures (Fira Code, JetBrains Mono…) work through `calt`. Small
   caps without `smcp` are emulated like Pango does.
 * Variable fonts (TrueType and CFF2): `font-weight`, `font-stretch`,
@@ -443,12 +460,13 @@ emboldened and slanted when fontconfig's synthesis flags ask for it, as
 Pango does for cairo: the system's `<match target="font">` rules setting
 `embolden` and `matrix` (`90-synthetic.conf`: bold for requested weights
 from 700 on fonts up to 500, a 0.2 slant for italic and oblique) decide,
-or the same rules without fontconfig; outlines grow by 1/24 em like
+or the same rules without fontconfig; like in browsers, weights from 600
+already ask for bold; outlines grow by 1/24 em like
 FreeType's emboldening, and advances are kept. `font-synthesis` (and its
-`-weight`, `-style`, `-small-caps` longhands) turns this off, and small caps
-emulation with it; `--no-font-synthesis` (`Options.NoFontSynthesis`)
-turns off synthetic bold and oblique for the whole document, as in
-WeasyPrint.
+`-weight`, `-style`, `-small-caps`, `-position` longhands) turns this off,
+and the emulation of small caps and superscripts with it;
+`--no-font-synthesis` (`Options.NoFontSynthesis`) turns off synthetic
+bold and oblique for the whole document, as in WeasyPrint.
 `@font-face` supports TTF, OTF, TTC, WOFF and WOFF2 (including
 collections) sources and `local()`.
 
@@ -504,7 +522,11 @@ functions of `font-variant-alternates` (`stylistic()`, `styleset()`,
 `character-variant()`, `swash()`, `ornaments()`, `annotation()`) with
 `@font-feature-values`, synthetic bold and oblique for fonts lacking them
 (WeasyPrint writes the glyphs of the regular face: Pango's synthesis
-flags are lost) and `font-synthesis`.
+flags are lost) and `font-synthesis`, `text-underline-position`,
+`text-decoration-skip-ink` (WeasyPrint draws underlines through
+descenders), `text-emphasis`, `-webkit-text-stroke`,
+`-webkit-text-fill-color`, `font-style: oblique <angle>` and emulated
+`font-variant-position` superscripts and subscripts.
 
 `text-wrap-style: pretty` (and `text-wrap`, `text-wrap-mode`,
 `hyphenate-limit-lines`), ignored by WeasyPrint, breaks lines like TeX
@@ -835,8 +857,8 @@ needing JavaScript excluded (757):
 | `css/css-multicol` | 404 | 131 (32%) | 119 (29%) | 21 | 9 |
 | `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
 | `css/css-sizing` | 572 | 268 (47%) | 138 (24%) | 137 | 7 |
-| `css/css-text` | 1452 | 941 (65%) | 717 (49%) | 243 | 19 |
-| total | 11158 | 7297 (65%) | 6431 (58%) | 972 | 106 |
+| `css/css-text` | 1452 | 942 (65%) | 717 (49%) | 244 | 19 |
+| total | 11158 | 7298 (65%) | 6431 (58%) | 973 | 106 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

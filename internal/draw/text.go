@@ -3,6 +3,7 @@ package draw
 import (
 	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
 	"math"
+	"sort"
 	"unicode"
 
 	"github.com/esoteric-programmer/weasyprint-go/internal/css"
@@ -116,34 +117,60 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 		return x
 	}
 	cv.c.Save()
-	cv.setFill(color)
+	cv.textAlpha = [2]float64{1, 1}
+	stroke := cv.textStroke
+	fillVisible := color.A > 0
 	cv.c.BeginText()
 	for _, r := range runs {
 		name, _ := cv.fontName(r.face.Font)
 		cv.c.SetFont(name, r.size)
-		if m := r.face.SynthMatrix; r.face.SynthItalic {
-			// Slanted like fontconfig's matrix (text space is y-up).
-			cv.c.SetTextMatrix(m[0], -m[2], m[1], -m[3], r.x, y+r.y)
-		} else {
-			cv.c.SetTextMatrix(1, 0, 0, -1, r.x, y+r.y)
+		matrix := func() {
+			if m := r.face.SynthMatrix; r.face.SynthItalic {
+				// Slanted like fontconfig's matrix (text space is y-up).
+				cv.c.SetTextMatrix(m[0], -m[2], m[1], -m[3], r.x, y+r.y)
+			} else {
+				cv.c.SetTextMatrix(1, 0, 0, -1, r.x, y+r.y)
+			}
 		}
-		if r.face.SynthBold {
+		show := func() {
+			if r.actual != "" {
+				cv.c.Op("/Span <</ActualText " + pdf.TextString(r.actual) + ">> BDC")
+				cv.c.ShowGlyphs(r.items)
+				cv.c.Op("EMC")
+			} else {
+				cv.c.ShowGlyphs(r.items)
+			}
+		}
+		matrix()
+		switch {
+		case fillVisible && r.face.SynthBold:
 			// Emboldened like FreeType's FT_GlyphSlot_Embolden (used by
 			// cairo): outlines grow by 1/24 em.
+			cv.setTextColors(color, color)
 			cv.c.SetTextRender(2)
-			stroke := cv.filterColor(color)
-			cv.c.SetStrokeRGB(stroke.R, stroke.G, stroke.B)
 			cv.c.SetLineWidth(r.size / 24)
 			cv.c.SetLineJoin(1)
-		} else {
+		case fillVisible:
+			cv.setTextColors(color, css.Color{})
 			cv.c.SetTextRender(0)
 		}
-		if r.actual != "" {
-			cv.c.Op("/Span <</ActualText " + pdf.TextString(r.actual) + ">> BDC")
-			cv.c.ShowGlyphs(r.items)
-			cv.c.Op("EMC")
-		} else {
-			cv.c.ShowGlyphs(r.items)
+		if fillVisible {
+			show()
+		}
+		if stroke.width > 0 && stroke.color.A > 0 {
+			// -webkit-text-stroke, centered on the outlines.
+			if fillVisible {
+				matrix()
+			}
+			cv.setTextColors(css.Color{}, stroke.color)
+			cv.c.SetTextRender(1)
+			w := stroke.width
+			if r.face.SynthBold {
+				w += r.size / 24
+			}
+			cv.c.SetLineWidth(w)
+			cv.c.SetLineJoin(0)
+			show()
 		}
 	}
 	cv.c.EndText()
@@ -164,11 +191,42 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 	return x
 }
 
+// textStroke is the outline of text (-webkit-text-stroke).
+type textStroke struct {
+	width float64
+	color css.Color
+}
+
+// setTextColors sets the fill and stroke colors of text (a zero color is
+// left unchanged), with their alphas.
+func (cv *canvas) setTextColors(fill, stroke css.Color) {
+	fa, sa := 1.0, 1.0
+	if fill != (css.Color{}) {
+		f := cv.filterColor(fill)
+		if !cv.setSpecialColor(f, false) {
+			cv.r.rgbColors = true
+			cv.c.SetFillRGB(f.R, f.G, f.B)
+		}
+		fa = f.A
+	}
+	if stroke != (css.Color{}) {
+		st := cv.filterColor(stroke)
+		if !cv.setSpecialColor(st, true) {
+			cv.r.rgbColors = true
+			cv.c.SetStrokeRGB(st.R, st.G, st.B)
+		}
+		sa = st.A
+	}
+	if a := [2]float64{fa, sa}; a != cv.textAlpha {
+		cv.c.SetState(cv.alphaState(fa, sa))
+		cv.textAlpha = a
+	}
+}
+
 func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 	if b.Shaped == nil || b.Style.Kw(css.PVisibility) != "visible" {
 		return
 	}
-	color := b.Style.Color(css.PColor)
 	sh := b.Shaped
 	glyphs := sh.GlyphsInRange(b.Start, b.End)
 	advances := make([]float64, len(glyphs))
@@ -221,12 +279,74 @@ func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 		}
 	}
 	// Underlines and overlines are drawn below the text, line-through above.
-	cv.drawDecorations(b, decos, baseline, false)
-	x := cv.drawGlyphs(runes, glyphs, advances, b.X, baseline, color)
-	if hsh != nil {
-		cv.drawGlyphs(hsh.Runes, hsh.Glyphs, nil, x, baseline, color)
+	if len(decos) > 0 {
+		cv.inkGlyphs = cv.inkGlyphs[:0]
+		gx := b.X
+		for i, g := range glyphs {
+			cv.inkGlyphs = append(cv.inkGlyphs, inkGlyph{g, gx + g.XOff, baseline - g.YOff})
+			gx += advances[i]
+		}
 	}
+	cv.drawDecorations(b, decos, baseline, false)
+	fill := b.Style.Color(css.PWebkitTextFillColor)
+	if w, ok := b.Style.Get(css.PWebkitTextStrokeWidth).(css.Length); ok && w.V > 0 {
+		cv.textStroke = textStroke{w.V, b.Style.Color(css.PWebkitTextStrokeColor)}
+	}
+	x := cv.drawGlyphs(runes, glyphs, advances, b.X, baseline, fill)
+	if hsh != nil {
+		cv.drawGlyphs(hsh.Runes, hsh.Glyphs, nil, x, baseline, fill)
+	}
+	cv.textStroke = textStroke{}
+	cv.drawEmphasis(b, runes, glyphs, advances, baseline)
 	cv.drawDecorations(b, decos, baseline, true)
+}
+
+// drawEmphasis draws the emphasis marks of a text box (text-emphasis):
+// half the font size, centered over or under each character but spaces,
+// controls and punctuation, outside the ascent or descent of the text.
+func (cv *canvas) drawEmphasis(b *layout.Box, runes []rune, glyphs []text.Glyph, advances []float64, baseline float64) {
+	mark, ok := b.Style.Get(css.PTextEmphasisStyle).(css.EmphasisMark)
+	if !ok || mark == "" {
+		return
+	}
+	spec := b.Spec
+	spec.Size /= 2
+	spec.Caps, spec.Features, spec.FamilyFeatures = "", nil, nil
+	msh := cv.r.shaper.Shape(string(mark), spec)
+	mw := 0.0
+	for _, g := range msh.Glyphs {
+		mw += g.Advance
+	}
+	m := b.Metrics
+	if m.Ascent == 0 && m.Descent == 0 {
+		m = cv.r.shaper.PrimaryMetrics(b.Spec)
+	}
+	mm := cv.r.shaper.PrimaryMetrics(spec)
+	y := baseline - m.Ascent - mm.Descent
+	if b.Style.Kw(css.PTextEmphasisPosition) == "under" {
+		y = baseline + m.Descent + mm.Ascent
+	}
+	color := b.Style.Color(css.PTextEmphasisColor)
+	x := b.X
+	for i := 0; i < len(glyphs); {
+		// A cluster: the glyphs of the same characters.
+		j, w := i, 0.0
+		for j < len(glyphs) && glyphs[j].Start == glyphs[i].Start {
+			w += advances[j]
+			j++
+		}
+		g := glyphs[i]
+		if g.Start < len(runes) && emphasized(runes[g.Start]) {
+			cv.drawGlyphs(msh.Runes, msh.Glyphs, nil, x+(w-mw)/2, y, color)
+		}
+		x += w
+		i = j
+	}
+}
+
+// emphasized tells whether a character gets an emphasis mark.
+func emphasized(r rune) bool {
+	return !unicode.IsSpace(r) && !unicode.IsControl(r) && !unicode.IsPunct(r) && !unicode.Is(unicode.Cf, r)
 }
 
 func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, textBaseline float64, through bool) {
@@ -255,9 +375,20 @@ func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, textBaselin
 		var y float64
 		switch d.line {
 		case "underline":
-			y = baseline + m.UnderlinePos + thick/2
+			// text-underline-position: under puts the line below the
+			// descent; text-underline-offset is measured from there, or
+			// from the baseline.
+			under := d.src.Kw(css.PTextUnderlinePosition) == "under"
+			base := baseline
+			if under {
+				base += m.Descent
+			}
 			if l, ok := d.src.Get(css.PTextUnderlineOffset).(css.Length); ok {
-				y = baseline + l.Resolve(size) + thick/2
+				y = base + l.Resolve(size) + thick/2
+			} else if under {
+				y = base + thick/2
+			} else {
+				y = baseline + m.UnderlinePos + thick/2
 			}
 		case "overline":
 			y = baseline - m.Ascent + thick/2
@@ -267,8 +398,147 @@ func (cv *canvas) drawDecorations(b *layout.Box, decos []decoration, textBaselin
 				thick = m.StrikeoutThick
 			}
 		}
-		cv.drawDecorationLine(b.X, b.X+b.W, y, thick, d.style, d.color, b.X-cv.lineX)
+		var gaps [][2]float64
+		if d.line != "line-through" && d.src.Kw(css.PTextDecorationSkipInk) != "none" {
+			// Underlines and overlines skip the ink of glyphs crossing
+			// them, with a gap of a line thickness.
+			gaps = cv.inkGaps(y-thick/2, y+thick/2, thick)
+		}
+		cv.drawDecorationLineGaps(b.X, b.X+b.W, y, thick, d.style, d.color, b.X-cv.lineX, gaps)
 	}
+}
+
+// inkGlyph is a glyph of the text being drawn, at its origin.
+type inkGlyph struct {
+	g    text.Glyph
+	x, y float64
+}
+
+// inkGaps returns the x ranges where the glyphs being drawn have ink
+// between y0 and y1 (y down), widened by pad.
+func (cv *canvas) inkGaps(y0, y1, pad float64) [][2]float64 {
+	var gaps [][2]float64
+	for _, ig := range cv.inkGlyphs {
+		g := ig.g
+		if g.Face == nil || g.Face.Font == nil {
+			continue
+		}
+		f := g.Face.Font
+		outline, ok := f.GlyphOutline(g.ID)
+		if !ok || len(outline) == 0 {
+			continue
+		}
+		sc := g.Size / f.UnitsPerEm
+		m := [4]float64{1, 0, 0, 1}
+		if g.Face.SynthItalic {
+			m = g.Face.SynthMatrix
+		}
+		bold := 0.0
+		if g.Face.SynthBold {
+			bold = g.Size / 48
+		}
+		pt := func(p [2]float64) [2]float64 {
+			return [2]float64{ig.x + sc*(m[0]*p[0]+m[1]*p[1]), ig.y - sc*(m[2]*p[0]+m[3]*p[1])}
+		}
+		lo, hi := math.Inf(1), math.Inf(-1)
+		seg := func(a, b [2]float64) {
+			// The part of the segment between y0 and y1.
+			ya, yb := y0-bold, y1+bold
+			if (a[1] < ya && b[1] < ya) || (a[1] > yb && b[1] > yb) {
+				return
+			}
+			clip := func(p, q [2]float64) [2]float64 {
+				if p[1] >= ya && p[1] <= yb {
+					return p
+				}
+				yc := ya
+				if p[1] > yb {
+					yc = yb
+				}
+				t := (yc - p[1]) / (q[1] - p[1])
+				return [2]float64{p[0] + t*(q[0]-p[0]), yc}
+			}
+			a2, b2 := clip(a, b), clip(b, a)
+			lo = math.Min(lo, math.Min(a2[0], b2[0]))
+			hi = math.Max(hi, math.Max(a2[0], b2[0]))
+		}
+		var cur, start [2]float64
+		for _, s := range outline {
+			switch s.Op {
+			case 'M':
+				cur = pt(s.P[0])
+				start = cur
+			case 'L':
+				p := pt(s.P[0])
+				seg(cur, p)
+				cur = p
+			case 'Q', 'C':
+				n := 1
+				if s.Op == 'C' {
+					n = 2
+				}
+				ctrl := []([2]float64){cur}
+				for k := 0; k <= n; k++ {
+					ctrl = append(ctrl, pt(s.P[k]))
+				}
+				prev := cur
+				for k := 1; k <= 8; k++ {
+					t := float64(k) / 8
+					p := bezier(ctrl, t)
+					seg(prev, p)
+					prev = p
+				}
+				cur = ctrl[len(ctrl)-1]
+			case 'Z':
+				seg(cur, start)
+				cur = start
+			}
+		}
+		if lo <= hi {
+			gaps = append(gaps, [2]float64{lo - pad - bold, hi + pad + bold})
+		}
+	}
+	return gaps
+}
+
+// bezier evaluates a Bézier curve of control points ctrl at t.
+func bezier(ctrl [][2]float64, t float64) [2]float64 {
+	pts := append([][2]float64(nil), ctrl...)
+	for n := len(pts) - 1; n > 0; n-- {
+		for i := 0; i < n; i++ {
+			pts[i] = [2]float64{pts[i][0] + t*(pts[i+1][0]-pts[i][0]), pts[i][1] + t*(pts[i+1][1]-pts[i][1])}
+		}
+	}
+	return pts[0]
+}
+
+// drawDecorationLineGaps draws a decoration line from x0 to x1, except
+// over the gaps.
+func (cv *canvas) drawDecorationLineGaps(x0, x1, y, thick float64, style string, color css.Color, offset float64, gaps [][2]float64) {
+	if len(gaps) == 0 {
+		cv.drawDecorationLine(x0, x1, y, thick, style, color, offset)
+		return
+	}
+	sort.Slice(gaps, func(i, j int) bool { return gaps[i][0] < gaps[j][0] })
+	// The line is clipped to the ranges between the gaps.
+	cv.c.Save()
+	x := x0
+	clipped := false
+	for _, g := range append(gaps, [2]float64{x1, x1}) {
+		if g[0] > x {
+			cv.c.Rect(x, y-4*thick, math.Min(g[0], x1)-x, 8*thick)
+			clipped = true
+		}
+		x = math.Max(x, g[1])
+		if x >= x1 {
+			break
+		}
+	}
+	if clipped {
+		cv.c.Clip()
+		cv.drawDecorationLine(x0, x1, y, thick, style, color, offset)
+	}
+	cv.c.Restore()
 }
 
 // drawDecorationLine draws a text decoration like WeasyPrint's draw_line;
