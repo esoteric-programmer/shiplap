@@ -128,7 +128,9 @@ func (s *Shaped) Width(start, end int) float64 {
 
 // Shaper shapes text using a font library.
 type Shaper struct {
-	Lib         *fonts.Library
+	Lib *fonts.Library
+	// NoSynthesis disables synthetic bold and oblique.
+	NoSynthesis bool
 	mu          sync.Mutex
 	faces       map[string][]*fonts.Face
 	strong      map[string][]bool
@@ -589,6 +591,9 @@ func (s *Shaper) prepare(f *fonts.Face, spec Spec) *fonts.Face {
 	req := float64(spec.Weight)
 	if req == 0 {
 		req = 400
+	}
+	if s.NoSynthesis {
+		return f
 	}
 	bold, m := s.Lib.Synthesis(f.Info, weight, italic, req, spec.Italic)
 	bold = bold && !spec.NoSynthBold

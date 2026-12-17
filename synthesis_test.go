@@ -35,4 +35,10 @@ func TestSyntheticBoldItalic(t *testing.T) {
 			t.Errorf("%q: slanted %v", c.style, got)
 		}
 	}
+	// NoFontSynthesis disables it whatever the document says.
+	_, pdf := render(t, face+`<p style="font-weight: bold; font-style: italic; font-synthesis: weight style">Hello</p>`,
+		&Options{Uncompressed: true, NoFontSynthesis: true})
+	if bytes.Contains(pdf, []byte("2 Tr")) || bytes.Contains(pdf, []byte(" 0.2 -1 ")) {
+		t.Error("synthesized with NoFontSynthesis")
+	}
 }

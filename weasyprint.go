@@ -257,6 +257,10 @@ type Options struct {
 	// PresentationalHints enables HTML presentational hints (align,
 	// bgcolor, width attributes...).
 	PresentationalHints bool
+	// NoFontSynthesis disables synthetic bold and oblique for fonts
+	// lacking them, whatever font-synthesis says, like WeasyPrint since
+	// version 53 (small caps are still emulated, as WeasyPrint does).
+	NoFontSynthesis bool
 	// Uncompressed disables PDF stream compression.
 	Uncompressed bool
 	// Warn receives warnings (unsupported CSS, missing resources...).
@@ -638,6 +642,7 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	}
 	loadFontFaces(lib, resolver.FontFaces, fetcher, warn)
 	shaper := text.NewShaper(lib)
+	shaper.NoSynthesis = opts.NoFontSynthesis
 	imgs := images.NewCache(fetcher)
 	imgs.Warn = warn
 	defaultSize := layout.A4

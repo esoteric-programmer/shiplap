@@ -83,6 +83,7 @@ func main() {
 	customMetadata := c.boolean("", "custom-metadata", "include custom HTML meta tags in PDF metadata")
 	outputIntent := c.str("", "output-intent", "", "srgb, device-cmyk or the name of an @color-profile rule used as output intent")
 	hints := c.boolean("p", "presentational-hints", "follow HTML presentational hints")
+	noSynthesis := c.boolean("", "no-font-synthesis", "do not synthesize bold and oblique for fonts lacking them\n(like WeasyPrint since version 53)")
 	optimizeImages := c.boolean("", "optimize-images", "optimize size of embedded images with no quality loss")
 	jpegQuality := c.str("j", "jpeg-quality", "", "JPEG quality between 0 (worst) to 95 (best)")
 	dpi := c.str("D", "dpi", "", "set maximum resolution of images embedded in the PDF")
@@ -201,7 +202,7 @@ func main() {
 	}
 	doc.MediaType = *media
 	doc.ResourceFetcher = fetcher
-	opts := &weasyprint.Options{PresentationalHints: *hints, Uncompressed: *uncompressed}
+	opts := &weasyprint.Options{PresentationalHints: *hints, Uncompressed: *uncompressed, NoFontSynthesis: *noSynthesis}
 	for _, s := range *stylesheets {
 		var sheet *weasyprint.CSS
 		if strings.Contains(s, "://") {

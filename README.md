@@ -31,7 +31,7 @@ weasyprint --page-size "A5 landscape" flyer.html flyer.pdf
 cat doc.html | weasyprint -u ./assets/ - - > doc.pdf
 ```
 
-Options (the same as WeasyPrint's CLI, plus `--page-size` and
+Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis` and
 `--hyphenation`):
 
 | Option | Meaning |
@@ -41,6 +41,7 @@ Options (the same as WeasyPrint's CLI, plus `--page-size` and
 | `-u`, `--base-url URL` | Base for relative URLs |
 | `-e`, `--encoding ENC` | Input character encoding |
 | `-p`, `--presentational-hints` | Follow HTML presentational hints (`align`, `bgcolor`, `width`…) |
+| `--no-font-synthesis` | Do not synthesize bold and oblique for fonts lacking them, whatever `font-synthesis` says, like WeasyPrint since version 53 (small caps are still emulated); not in WeasyPrint |
 | `--page-size SIZE` | Page size of all pages, overriding the document's CSS: a CSS `size` value such as `A4`, `A5 landscape`, `letter`, `210mm 297mm` (not in WeasyPrint, where `-s` with `@page { size: … }` does the same) |
 | `--hyphenation-patterns LANG=FILE` | Hyphenation patterns added to the built-in ones of a language (user patterns win for the same letters): a TeX file with `\patterns{…}` (and `\hyphenation{…}`), a Hunspell `.dic` file or a pattern list (may be repeated: later files win) |
 | `--hyphenation-exceptions LANG=FILE` | Hyphenation exceptions (`as-so-ciate`; a word without hyphens is never hyphenated) added to the built-in ones of a language; for words in both, the user's points are used (may be repeated: for a word in several files, the last file wins) |
@@ -445,7 +446,9 @@ from 700 on fonts up to 500, a 0.2 slant for italic and oblique) decide,
 or the same rules without fontconfig; outlines grow by 1/24 em like
 FreeType's emboldening, and advances are kept. `font-synthesis` (and its
 `-weight`, `-style`, `-small-caps` longhands) turns this off, and small caps
-emulation with it.
+emulation with it; `--no-font-synthesis` (`Options.NoFontSynthesis`)
+turns off synthetic bold and oblique for the whole document, as in
+WeasyPrint.
 `@font-face` supports TTF, OTF, TTC, WOFF and WOFF2 (including
 collections) sources and `local()`.
 
