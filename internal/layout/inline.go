@@ -815,6 +815,12 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 			}
 		case itText:
 			runes := item.shaped.Runes
+			if item.shaped.CutsCluster(p.r) {
+				// The line starts inside a ligature split at the end of
+				// the previous line: its part is shaped on its own.
+				_, ce := item.shaped.Cluster(p.r)
+				x += it.c.Shaper.PartWidth(item.shaped, p.r, ce) - item.shaped.Width(p.r, ce)
+			}
 			for i := p.r; i < len(runes); i++ {
 				b := item.breaks[i]
 				if !firstPos && hasContent {
@@ -831,15 +837,23 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 					} else if b == text.BreakHyphen && i > 0 {
 						// The hyphen must fit too; when nothing else
 						// does, the shortest part is used.
+						xb := x
+						if item.shaped.CutsCluster(i) {
+							// A break inside a ligature: the part before
+							// it is shaped on its own.
+							cs, _ := item.shaped.Cluster(i)
+							cs = max(cs, p.r)
+							xb += it.c.Shaper.PartWidth(item.shaped, cs, i) - item.shaped.Width(cs, i)
+						}
 						ok := true
 						if ws, auto := item.autoHyph[i]; auto {
-							space := maxX - (x - (item.shaped.Pos[i] - item.shaped.Pos[ws]))
+							space := maxX - (xb - (item.shaped.Pos[i] - item.shaped.Pos[ws]))
 							zone := item.box.Style.Px(css.PHyphenateLimitZone, maxX-lineStartX)
 							ok = space > zone || space < 0
 						}
-						if ok && (x+it.hyphenWidth(item) <= maxX+1e-6 || last == nil) {
+						if ok && (xb+it.hyphenWidth(item) <= maxX+1e-6 || last == nil) {
 							last = &cand{linePos{p.item, i}, true}
-							record(linePos{p.item, i}, true, x+it.hyphenWidth(item))
+							record(linePos{p.item, i}, true, xb+it.hyphenWidth(item))
 						}
 					}
 				}
@@ -1029,6 +1043,13 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 				tb.Shaped = item.shaped
 				tb.Start, tb.End = p.r, e
 				tb.Spec = item.shaped.Spec
+				if item.shaped.CutsCluster(p.r) || item.shaped.CutsCluster(e) {
+					// A ligature split between lines: like Pango, the
+					// text of the line is shaped again, the ligature
+					// falling apart into the parts of each line.
+					tb.Shaped = it.c.Shaper.Shape(string(item.shaped.Runes[p.r:e]), item.shaped.Spec)
+					tb.Start, tb.End = 0, e-p.r
+				}
 				add(tb)
 			}
 		case itAtomic:

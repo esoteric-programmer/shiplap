@@ -131,11 +131,43 @@ type Shaped struct {
 	Spec   Spec
 
 	before, after []rune // joining context
+	// clStart and clEnd are the bounds of the cluster of each rune.
+	clStart, clEnd []int32
 }
 
 // Width returns the advance width of runes [start, end).
 func (s *Shaped) Width(start, end int) float64 {
 	return s.Pos[end] - s.Pos[start]
+}
+
+// Cluster returns the bounds of the cluster (a ligature or a character
+// with its marks) of rune i.
+func (s *Shaped) Cluster(i int) (start, end int) {
+	if s.clStart == nil || i < 0 || i >= len(s.Runes) {
+		return i, i + 1
+	}
+	return int(s.clStart[i]), int(s.clEnd[i])
+}
+
+// CutsCluster tells whether a position between runes falls inside a
+// cluster, like a break inside a ligature: Pos interpolates the widths of
+// its characters, and the parts are shaped separately when the cluster is
+// split between lines (like Pango does).
+func (s *Shaped) CutsCluster(i int) bool {
+	if s.clStart == nil || i <= 0 || i >= len(s.Runes) {
+		return false
+	}
+	return int(s.clStart[i]) < i
+}
+
+// PartWidth returns the width of runes [start, end) shaped on their own,
+// as a part of a split cluster is drawn.
+func (s *Shaper) PartWidth(sh *Shaped, start, end int) float64 {
+	if end <= start {
+		return 0
+	}
+	part := s.Shape(string(sh.Runes[start:end]), sh.Spec)
+	return part.Pos[len(part.Runes)]
 }
 
 // Shaper shapes text using a font library.

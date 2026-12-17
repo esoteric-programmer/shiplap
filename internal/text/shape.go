@@ -460,6 +460,10 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 		}
 	}
 	// Positions.
+	sh.clStart, sh.clEnd = make([]int32, n), make([]int32, n)
+	for k := range sh.clStart {
+		sh.clStart[k], sh.clEnd[k] = int32(k), int32(k+1)
+	}
 	x := 0.0
 	for i := 0; i < len(gl); {
 		j := i
@@ -471,6 +475,7 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 		start, end := gl[i].Start, gl[i].End
 		for k := start; k < end; k++ {
 			sh.Pos[k] = x + w*float64(k-start)/float64(end-start)
+			sh.clStart[k], sh.clEnd[k] = int32(start), int32(end)
 		}
 		x += w
 		i = j
