@@ -1,5 +1,7 @@
 package text
 
+import "unicode"
+
 // Break is the kind of line break opportunity before a rune.
 type Break uint8
 
@@ -175,81 +177,97 @@ func Breaks(runes []rune, opt BreakOptions) []Break {
 		if j >= 0 {
 			beforeSP = norm(cls[j])
 		}
-		var b Break
-		switch {
-		case before == clBK:
-			b = BreakMandatory
-		case after == clBK || after == clSP || after == clZW:
-			b = BreakNone
-		case before == clZW:
-			b = BreakAllowed
-		case after == clCM:
-			b = BreakNone
-		case before == clWJ || after == clWJ || before == clGL:
-			b = BreakNone
-		case after == clGL && before != clSP && before != clBA && before != clHY:
-			b = BreakNone // LB12a
-		case after == clCL || after == clEX || after == clIS || after == clSY:
-			b = BreakNone // LB13
-		case before == clSP:
-			// Break after spaces unless the preceding non-space forbids it.
-			if beforeSP == clOP {
+		rules := func(before, after, beforeSP lbClass) Break {
+			var b Break
+			switch {
+			case before == clBK:
+				b = BreakMandatory
+			case after == clBK || after == clSP || after == clZW:
 				b = BreakNone
-			} else {
+			case before == clZW:
+				b = BreakAllowed
+			case after == clCM:
+				b = BreakNone
+			case before == clWJ || after == clWJ || before == clGL:
+				b = BreakNone
+			case after == clGL && before != clSP && before != clBA && before != clHY:
+				b = BreakNone // LB12a
+			case after == clCL || after == clEX || after == clIS || after == clSY:
+				b = BreakNone // LB13
+			case before == clSP:
+				// Break after spaces unless the preceding non-space forbids it.
+				if beforeSP == clOP {
+					b = BreakNone
+				} else {
+					b = BreakAllowed
+				}
+			case before == clOP:
+				b = BreakNone
+			case before == clQU || after == clQU:
+				b = BreakNone
+			case before == clCB || after == clCB:
+				b = BreakAllowed
+			case after == clNS:
+				b = BreakNone
+			case before == clSH:
+				b = BreakHyphen
+			case before == clB2 && after == clB2:
+				b = BreakNone
+			case after == clBA || after == clHY:
+				b = BreakNone
+			case after == clBB:
+				b = BreakAllowed
+			case before == clHY:
+				if after == clNU || i < 2 || cls[i-2] == clSP {
+					b = BreakNone
+				} else {
+					b = BreakAllowed
+				}
+			case before == clBA, before == clEX:
+				b = BreakAllowed // LB21 (BA), LB31 (EX: no rule forbids it)
+			case before == clB2 || after == clB2:
+				b = BreakAllowed
+			case before == clPR && (after == clNU || after == clID || after == clAL):
+				b = BreakNone
+			case after == clPO && (before == clNU || before == clID || before == clAL):
+				b = BreakNone // LB23a, LB24, LB25
+			case before == clPO && after == clAL, before == clAL && after == clPR:
+				b = BreakNone // LB24
+			case before == clIS && after == clOP:
+				b = BreakAllowed
+			case before == clSY && after == clNU:
+				b = BreakNone // LB25
+			case before == clSY && (after == clAL || after == clID):
+				b = BreakAllowed // LB31 (URLs break after slashes)
+			case before == clIS && after == clNU && (i < 2 || cls[i-2] != clNU):
+				b = BreakAllowed
+			case before == clCL && after == clOP:
+				b = BreakAllowed // LB31 (no rule forbids it)
+			case before == clCL && !isCP(runes, attached, i-1) && (after == clAL || after == clNU):
+				b = BreakAllowed // LB30 only keeps ")" and "]" (CP) with what follows
+			case before == clID || after == clID:
+				b = BreakAllowed
+			case before == clNS && (after == clAL || after == clNU || after == clOP || after == clPR || after == clPO):
+				b = BreakAllowed // LB31 (no rule forbids it)
+			default:
+				b = BreakNone
+			}
+			return b
+		}
+		b := rules(before, after, beforeSP)
+		if opt.BreakAll && b == BreakNone {
+			// word-break: break-all treats letters, numbers and the
+			// AL, NU and SA classes as ideographs (CSS Text 3 §5.2):
+			// their breaks are ordinary soft wrap opportunities, filled
+			// greedily like in browsers.
+			ba, aa := breakAllClass(before, runes, attached, i-1), breakAllClass(after, runes, attached, i)
+			bs := beforeSP
+			if j == i-1 {
+				bs = ba
+			}
+			if (ba != before || aa != after) && rules(ba, aa, bs) == BreakAllowed {
 				b = BreakAllowed
 			}
-		case before == clOP:
-			b = BreakNone
-		case before == clQU || after == clQU:
-			b = BreakNone
-		case before == clCB || after == clCB:
-			b = BreakAllowed
-		case after == clNS:
-			b = BreakNone
-		case before == clSH:
-			b = BreakHyphen
-		case before == clB2 && after == clB2:
-			b = BreakNone
-		case after == clBA || after == clHY:
-			b = BreakNone
-		case after == clBB:
-			b = BreakAllowed
-		case before == clHY:
-			if after == clNU || i < 2 || cls[i-2] == clSP {
-				b = BreakNone
-			} else {
-				b = BreakAllowed
-			}
-		case before == clBA, before == clEX:
-			b = BreakAllowed // LB21 (BA), LB31 (EX: no rule forbids it)
-		case before == clB2 || after == clB2:
-			b = BreakAllowed
-		case before == clPR && (after == clNU || after == clID || after == clAL):
-			b = BreakNone
-		case after == clPO && (before == clNU || before == clID || before == clAL):
-			b = BreakNone // LB23a, LB24, LB25
-		case before == clPO && after == clAL, before == clAL && after == clPR:
-			b = BreakNone // LB24
-		case before == clIS && after == clOP:
-			b = BreakAllowed
-		case before == clSY && after == clNU:
-			b = BreakNone // LB25
-		case before == clSY && (after == clAL || after == clID):
-			b = BreakAllowed // LB31 (URLs break after slashes)
-		case before == clIS && after == clNU && (i < 2 || cls[i-2] != clNU):
-			b = BreakAllowed
-		case before == clCL && after == clOP:
-			b = BreakAllowed // LB31 (no rule forbids it)
-		case before == clCL && !isCP(runes, attached, i-1) && (after == clAL || after == clNU):
-			b = BreakAllowed // LB30 only keeps ")" and "]" (CP) with what follows
-		case before == clID || after == clID:
-			b = BreakAllowed
-		case before == clNS && (after == clAL || after == clNU || after == clOP || after == clPR || after == clPO):
-			b = BreakAllowed // LB31 (no rule forbids it)
-		case opt.BreakAll && (before == clAL || before == clNU) && (after == clAL || after == clNU):
-			b = BreakEmergency
-		default:
-			b = BreakNone
 		}
 		// Breaks anywhere, except before closing punctuation and after
 		// opening punctuation, which would start a line with ")" or ","
@@ -270,6 +288,27 @@ func Breaks(runes []rune, opt BreakOptions) []Break {
 	}
 	out[n] = BreakAllowed
 	return out
+}
+
+// breakAllClass returns the class of rune i for word-break: break-all:
+// typographic letter units (letters and numbers, with their marks) and
+// the AL, NU and SA classes become ID.
+func breakAllClass(c lbClass, runes []rune, attached []bool, i int) lbClass {
+	switch c {
+	case clAL, clNU: // (SA letters are AL here)
+		return clID
+	}
+	for i > 0 && attached[i] {
+		i--
+	}
+	if r := runes[i]; unicode.IsLetter(r) || unicode.IsNumber(r) {
+		switch c {
+		case clBK, clSP, clZW, clWJ, clGL, clCM:
+			return c
+		}
+		return clID
+	}
+	return c
 }
 
 // isCP reports whether the base of rune i (skipping attached marks) is a

@@ -20,13 +20,37 @@ func TestAnywherePunctuation(t *testing.T) {
 	}
 }
 
-func TestBreakAllIsEmergency(t *testing.T) {
+// word-break: break-all treats letters, numbers and AL symbols as
+// ideographs (CSS Text 3 §5.2): ordinary break opportunities, except where
+// UAX #14 forbids them around other classes (no break before hyphens,
+// LB21, or between a prefix and a number, LB25).
+func TestBreakAll(t *testing.T) {
 	b := Breaks([]rune("ab cd"), BreakOptions{BreakAll: true})
-	if b[1] != BreakEmergency || b[4] != BreakEmergency {
+	if b[1] != BreakAllowed || b[4] != BreakAllowed || b[3] != BreakAllowed {
 		t.Errorf("letters: %v", b)
 	}
-	if b[3] != BreakAllowed {
-		t.Errorf("space: %v", b)
+	for _, c := range []struct {
+		text  string
+		at    []int
+		allow bool
+	}{
+		{"a==b", []int{1, 2, 3}, true},   // "=" is AL
+		{"x(y", []int{1}, true},          // ID before OP
+		{"ab---", []int{2, 3, 4}, false}, // no break before HY
+		{"ab|||", []int{2, 3, 4}, false}, // no break before BA
+		{"a|b", []int{2}, true},          // break after BA
+		{"$5", []int{1}, false},          // PR × NU
+		{"5%", []int{1}, false},          // NU × PO
+		{`XX\\\`, []int{3, 4}, false},    // PR × PR (LB24)
+		{"a/b", []int{1}, false},         // × SY
+		{"a.b", []int{1}, false},         // × IS
+	} {
+		b := Breaks([]rune(c.text), BreakOptions{BreakAll: true})
+		for _, i := range c.at {
+			if (b[i] == BreakAllowed) != c.allow {
+				t.Errorf("%q at %d: %v", c.text, i, b[i])
+			}
+		}
 	}
 }
 

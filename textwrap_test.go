@@ -156,13 +156,22 @@ func lineTexts(d *Document) [][]string {
 	return out
 }
 
-// With word-break: break-all (and overflow-wrap: anywhere), lines break
-// between letters only when no space or hyphenation point fits, like in
-// WeasyPrint, with greedy and pretty wrapping.
-func TestBreakAllPrefersGoodBreaks(t *testing.T) {
+// With overflow-wrap: anywhere, lines break between letters only when no
+// space or hyphenation point fits, with greedy and pretty wrapping. With
+// word-break: break-all, letters are ordinary break opportunities, filled
+// greedily like in browsers (CSS Text 3 treats them as ideographs).
+func TestAnywherePrefersGoodBreaks(t *testing.T) {
 	txt := "The international representatives discussed extraordinary circumstances regarding incomprehensibilities and the reorganization."
 	long := "a " + strings.Repeat("x", 40) + " yy zz"
-	for _, style := range []string{"word-break:break-all", "overflow-wrap:anywhere"} {
+	doc, _ := render(t, `<html lang=en><style>p{width:150px;font:12px 'DejaVu Sans';word-break:break-all}</style><p>`+txt+`</p>`, nil)
+	inside := false
+	for _, l := range lineTexts(doc)[0] {
+		inside = inside || !strings.HasSuffix(l, " ") && !strings.HasSuffix(l, ".") && !strings.Contains(" "+txt+" ", " "+strings.Fields(l)[len(strings.Fields(l))-1]+" ")
+	}
+	if !inside {
+		t.Error("break-all lines all end at word boundaries")
+	}
+	for _, style := range []string{"overflow-wrap:anywhere"} {
 		for _, wrap := range []string{"auto", "pretty"} {
 			src := `<html lang=en><style>p{width:150px;font:12px 'DejaVu Sans';text-align:justify;hyphens:auto;` +
 				style + `;text-wrap-style:` + wrap + `}</style><p>` + txt + `</p><p>` + long + `</p>`

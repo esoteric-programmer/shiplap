@@ -13,6 +13,7 @@ type gridItem struct {
 	rowSpan, colSpan int
 	laid             *Box
 	minW, maxW       float64 // outer content contributions
+	minimum          float64 // outer minimum contribution (CSS Grid §6.6)
 	outerH           float64
 }
 
@@ -378,6 +379,7 @@ func (c *Context) gridLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		it.box = b
 		it.minW = c.minContent(b, true)
 		it.maxW = c.maxContent(b, true)
+		it.minimum = gridMinimumContribution(b, box.W, it.minW)
 	}
 	sizeTracks(cols, items, box.W, colGap, true, s.Kw(css.PJustifyContent))
 	colStart, colBetween := distributeTracks(cols, box.W, colGap, s.Kw(css.PJustifyContent))
@@ -429,7 +431,7 @@ func (c *Context) gridLayout(box *Box, bottomSpace float64, skip Skip, cb *Box, 
 		cp := *it
 		cp.row, cp.col = it.col, it.row
 		cp.rowSpan, cp.colSpan = it.colSpan, it.rowSpan
-		cp.minW, cp.maxW = it.outerH, it.outerH
+		cp.minW, cp.maxW, cp.minimum = it.outerH, it.outerH, it.outerH
 		rowItems[i] = &cp
 	}
 	// Transposed: sizeTracks works on the "col" fields.
@@ -719,7 +721,11 @@ func sizeTracks(tracks []*track, items []*gridItem, avail, gap float64, inline b
 			t := tracks[it.col]
 			minKind := t.size.Min.Kind
 			switch minKind {
-			case "auto", "min-content":
+			case "auto":
+				// The minimum contribution: the min-width, or the
+				// automatic minimum size (0 for scroll containers).
+				t.base = math.Max(t.base, it.minimum)
+			case "min-content":
 				t.base = math.Max(t.base, it.minW)
 			case "max-content":
 				t.base = math.Max(t.base, it.maxW)
@@ -738,13 +744,17 @@ func sizeTracks(tracks []*track, items []*gridItem, avail, gap float64, inline b
 		end := min(n, it.col+it.colSpan)
 		sum := gap * float64(end-it.col-1)
 		var growable []*track
+		contribution := it.minimum
 		for i := it.col; i < end; i++ {
 			sum += tracks[i].base
 			if !tracks[i].isFlex && (tracks[i].size.Min.Kind != "length") {
 				growable = append(growable, tracks[i])
 			}
+			if tracks[i].size.Min.Kind == "min-content" {
+				contribution = it.minW
+			}
 		}
-		if extra := it.minW - sum; extra > 0 && len(growable) > 0 {
+		if extra := contribution - sum; extra > 0 && len(growable) > 0 {
 			for _, t := range growable {
 				t.base += extra / float64(len(growable))
 			}
@@ -919,4 +929,27 @@ func (c *Context) gridContentWidth(box *Box, outer, minimum bool) float64 {
 		total += w
 	}
 	return adjustWidth(box, outer, total)
+}
+
+// gridMinimumContribution returns the outer minimum contribution of a
+// grid item in the inline axis (CSS Grid 1 §6.6, §11.5): its min-width
+// when it is specified, else its automatic minimum size, the min-content
+// contribution (minW) limited by a specified width, or 0 for scroll
+// containers.
+func gridMinimumContribution(b *Box, cbW, minW float64) float64 {
+	edges := b.PL + b.PR + b.BL + b.BR + b.ML + b.MR
+	if _, ok := b.Style.Get(css.PMinWidth).(css.Length); ok {
+		mn, _ := minMaxWidth(b, cbW)
+		return mn + edges
+	}
+	if !b.Style.IsAuto(css.PMinWidth) {
+		return minW // min-content, max-content, fit-content
+	}
+	if isScrollContainer(b) {
+		return edges
+	}
+	if w, ok := lengthOrAuto(b.Style, css.PWidth, cbW); ok {
+		return math.Min(minW, math.Max(0, w-boxSizingWidth(b))+edges)
+	}
+	return minW
 }

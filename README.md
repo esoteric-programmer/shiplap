@@ -540,16 +540,21 @@ fits, and then the usual break is taken: unlike TeX without `\sloppy`,
 text never runs out of its box. `text-wrap-style: balance` gives the
 lines of short blocks (up to 10 lines, e.g. headings) equal lengths.
 
-With `word-break: break-all` or `overflow-wrap: anywhere`, a line is
-broken between two letters only when no space or hyphenation point fits
-in it, with greedy and pretty wrapping alike, like WeasyPrint does;
-these breaks still count for min-content widths. CSS Text leaves the
-priority of break opportunities to the user agent, but says that
-prioritizing word separators "is not expected" with break-all, and that
-hyphenation is not applied with it: here, as in WeasyPrint, words
-are still hyphenated with `hyphens: auto`. For `overflow-wrap:
-anywhere` this is what the specification requires (earlier versions of
-WeasyPrint-Go broke such text anywhere).
+`word-break: break-all` treats letters, numbers and the symbols of class
+AL (`=`, `*`, `#`…) as ideographs, as CSS Text 3 says: breaks between
+them, and between them and the other classes where UAX #14 allows breaks
+after or before ideographs, are ordinary opportunities, filled greedily
+like in browsers. UAX #14 still applies to the other classes: no break
+before hyphens or `|` (LB21), after a prefix like `$` or `\` (LB24, LB25),
+or before `/`, `.` and closing punctuation (LB13). WeasyPrint only breaks
+words with break-all when no space fits, which browsers do not do. With
+`overflow-wrap: anywhere` (and `break-word`), a line is broken inside a
+word only when no other break fits, as the specification requires; the
+breaks of `anywhere` count for min-content widths, those of `break-word`
+do not (so shrink-to-fit boxes, table cells and flex or grid items with
+an automatic minimum width are as wide as the longest unbreakable
+sequence, like in browsers). As in WeasyPrint, words are still hyphenated
+with `hyphens: auto` and break-all.
 
 A combining mark drawn with another font than its base is placed on the
 base here, and a grapheme cluster (a letter and its marks, or a
@@ -857,8 +862,8 @@ needing JavaScript excluded (757):
 | `css/css-multicol` | 404 | 131 (32%) | 119 (29%) | 21 | 9 |
 | `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
 | `css/css-sizing` | 572 | 268 (47%) | 138 (24%) | 137 | 7 |
-| `css/css-text` | 1452 | 942 (65%) | 717 (49%) | 244 | 19 |
-| total | 11158 | 7298 (65%) | 6431 (58%) | 973 | 106 |
+| `css/css-text` | 1452 | 963 (66%) | 717 (49%) | 264 | 18 |
+| total | 11158 | 7319 (66%) | 6431 (58%) | 993 | 105 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,
