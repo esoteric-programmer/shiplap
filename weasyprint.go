@@ -261,6 +261,10 @@ type Options struct {
 	// lacking them, whatever font-synthesis says, like WeasyPrint since
 	// version 53 (small caps are still emulated, as WeasyPrint does).
 	NoFontSynthesis bool
+	// BreakAllLastResort makes word-break: break-all break words only
+	// when no space or hyphenation point fits in a line, like WeasyPrint
+	// (CSS Text 3 and browsers make these ordinary break opportunities).
+	BreakAllLastResort bool
 	// Uncompressed disables PDF stream compression.
 	Uncompressed bool
 	// Warn receives warnings (unsupported CSS, missing resources...).
@@ -671,32 +675,29 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	builder.Warn = warn
 	builder.Shaper = shaper
 	root := builder.Build(h.root)
-	ctx := layout.NewContext(shaper, resolver, imgs, builder)
-	ctx.Warn = warn
-	ctx.DefaultPageSize = defaultSize
-	ctx.Hyphenation = hyphen.Source(opts.Hyphenation)
-	ctx.Hyphens = hyphens
+	newContext := func() *layout.Context {
+		ctx := layout.NewContext(shaper, resolver, imgs, builder)
+		ctx.Warn = warn
+		ctx.DefaultPageSize = defaultSize
+		ctx.Hyphenation = hyphen.Source(opts.Hyphenation)
+		ctx.Hyphens = hyphens
+		ctx.BreakAllLastResort = opts.BreakAllLastResort
+		return ctx
+	}
+	ctx := newContext()
 	// Viewport units are relative to the first page size.
 	if area, box := ctx.FirstPageSize(root); area != resolver.Viewport || box != resolver.PageBox {
 		resolver.Viewport, resolver.PageBox = area, box
 		resolver.ResolveAll()
 		root = builder.Build(h.root)
-		ctx = layout.NewContext(shaper, resolver, imgs, builder)
-		ctx.Warn = warn
-		ctx.DefaultPageSize = defaultSize
-		ctx.Hyphenation = hyphen.Source(opts.Hyphenation)
-		ctx.Hyphens = hyphens
+		ctx = newContext()
 	}
 	pages := ctx.LayoutDocument(root)
 	if builder.UsesTargets {
 		// Second pass with the page numbers of anchors.
 		builder.TargetValues = targetValues(pages, builder)
 		root = builder.Build(h.root)
-		ctx = layout.NewContext(shaper, resolver, imgs, builder)
-		ctx.Warn = warn
-		ctx.DefaultPageSize = defaultSize
-		ctx.Hyphenation = hyphen.Source(opts.Hyphenation)
-		ctx.Hyphens = hyphens
+		ctx = newContext()
 		pages = ctx.LayoutDocument(root)
 	}
 	// The fonts of the @font-face rules of SVG images (drawn later).

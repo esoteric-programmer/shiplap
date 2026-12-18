@@ -159,7 +159,8 @@ func lineTexts(d *Document) [][]string {
 // With overflow-wrap: anywhere, lines break between letters only when no
 // space or hyphenation point fits, with greedy and pretty wrapping. With
 // word-break: break-all, letters are ordinary break opportunities, filled
-// greedily like in browsers (CSS Text 3 treats them as ideographs).
+// greedily like in browsers (CSS Text 3 treats them as ideographs), unless
+// BreakAllLastResort asks for WeasyPrint's behavior.
 func TestAnywherePrefersGoodBreaks(t *testing.T) {
 	txt := "The international representatives discussed extraordinary circumstances regarding incomprehensibilities and the reorganization."
 	long := "a " + strings.Repeat("x", 40) + " yy zz"
@@ -171,11 +172,13 @@ func TestAnywherePrefersGoodBreaks(t *testing.T) {
 	if !inside {
 		t.Error("break-all lines all end at word boundaries")
 	}
-	for _, style := range []string{"overflow-wrap:anywhere"} {
+	// The same for break-all with BreakAllLastResort (--break-all-last-resort),
+	// like WeasyPrint.
+	for _, style := range []string{"overflow-wrap:anywhere", "word-break:break-all"} {
 		for _, wrap := range []string{"auto", "pretty"} {
 			src := `<html lang=en><style>p{width:150px;font:12px 'DejaVu Sans';text-align:justify;hyphens:auto;` +
 				style + `;text-wrap-style:` + wrap + `}</style><p>` + txt + `</p><p>` + long + `</p>`
-			doc, _ := render(t, src, nil)
+			doc, _ := render(t, src, &Options{BreakAllLastResort: true})
 			paras := lineTexts(doc)
 			if len(paras) != 2 {
 				t.Fatalf("%d paragraphs", len(paras))

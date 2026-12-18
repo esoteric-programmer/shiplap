@@ -31,7 +31,7 @@ weasyprint --page-size "A5 landscape" flyer.html flyer.pdf
 cat doc.html | weasyprint -u ./assets/ - - > doc.pdf
 ```
 
-Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis` and
+Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`, `--break-all-last-resort` and
 `--hyphenation`):
 
 | Option | Meaning |
@@ -41,6 +41,7 @@ Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`
 | `-u`, `--base-url URL` | Base for relative URLs |
 | `-e`, `--encoding ENC` | Input character encoding |
 | `-p`, `--presentational-hints` | Follow HTML presentational hints (`align`, `bgcolor`, `width`…) |
+| `--break-all-last-resort` | With `word-break: break-all`, break words only when no space or hyphenation point fits in a line, like WeasyPrint (browsers and CSS Text 3 fill lines greedily); not in WeasyPrint |
 | `--no-font-synthesis` | Do not synthesize bold and oblique for fonts lacking them, whatever `font-synthesis` says, like WeasyPrint since version 53 (small caps are still emulated); not in WeasyPrint |
 | `--page-size SIZE` | Page size of all pages, overriding the document's CSS: a CSS `size` value such as `A4`, `A5 landscape`, `letter`, `210mm 297mm` (not in WeasyPrint, where `-s` with `@page { size: … }` does the same) |
 | `--hyphenation-patterns LANG=FILE` | Hyphenation patterns added to the built-in ones of a language (user patterns win for the same letters): a TeX file with `\patterns{…}` (and `\hyphenation{…}`), a Hunspell `.dic` file or a pattern list (may be repeated: later files win) |
@@ -547,7 +548,9 @@ after or before ideographs, are ordinary opportunities, filled greedily
 like in browsers. UAX #14 still applies to the other classes: no break
 before hyphens or `|` (LB21), after a prefix like `$` or `\` (LB24, LB25),
 or before `/`, `.` and closing punctuation (LB13). WeasyPrint only breaks
-words with break-all when no space fits, which browsers do not do. With
+words with break-all when no space or hyphenation point fits, which
+browsers do not do; `--break-all-last-resort` (`Options.BreakAllLastResort`)
+does the same here. With
 `overflow-wrap: anywhere` (and `break-word`), a line is broken inside a
 word only when no other break fits, as the specification requires; the
 breaks of `anywhere` count for min-content widths, those of `break-word`

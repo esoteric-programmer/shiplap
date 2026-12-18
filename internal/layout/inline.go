@@ -261,6 +261,7 @@ func (c *Context) flatten(line *Box) *flatLine {
 		switch line.Style.Kw(css.PWordBreak) {
 		case "break-all":
 			opt.BreakAll = true
+			opt.BreakAllLastResort = c.BreakAllLastResort
 		case "keep-all":
 			opt.KeepAll = true
 		}

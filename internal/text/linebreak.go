@@ -82,9 +82,12 @@ func classify(r rune) lbClass {
 
 // BreakOptions controls line breaking.
 type BreakOptions struct {
-	BreakAll bool // word-break: break-all (emergency breaks between letters)
-	KeepAll  bool // word-break: keep-all
-	Anywhere bool // overflow-wrap: anywhere (emergency breaks anywhere)
+	BreakAll bool // word-break: break-all (letters break like ideographs)
+	// BreakAllLastResort makes the breaks of BreakAll emergency breaks,
+	// taken only when nothing else fits, like WeasyPrint.
+	BreakAllLastResort bool
+	KeepAll            bool // word-break: keep-all
+	Anywhere           bool // overflow-wrap: anywhere (emergency breaks anywhere)
 	// LineAnywhere is line-break: anywhere: the breaks of Anywhere are
 	// ordinary soft wrap opportunities, also after zero width joiners.
 	LineAnywhere bool
@@ -267,6 +270,9 @@ func Breaks(runes []rune, opt BreakOptions) []Break {
 			}
 			if (ba != before || aa != after) && rules(ba, aa, bs) == BreakAllowed {
 				b = BreakAllowed
+				if opt.BreakAllLastResort {
+					b = BreakEmergency
+				}
 			}
 		}
 		// Breaks anywhere, except before closing punctuation and after

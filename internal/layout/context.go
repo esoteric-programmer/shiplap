@@ -36,11 +36,14 @@ func skipFirst(s Skip) (int, Skip) {
 
 // Context holds the layout state.
 type Context struct {
-	Shaper  *text.Shaper
-	R       *css.Resolver
-	Images  *images.Cache
-	Builder *Builder
-	Warn    func(string)
+	Shaper *text.Shaper
+	// BreakAllLastResort makes break-all breaks emergency breaks, used
+	// only when nothing else fits (like WeasyPrint).
+	BreakAllLastResort bool
+	R                  *css.Resolver
+	Images             *images.Cache
+	Builder            *Builder
+	Warn               func(string)
 	// DefaultPageSize is the page size used when @page size is auto
 	// (A4 if zero).
 	DefaultPageSize [2]float64
