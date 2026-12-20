@@ -97,7 +97,11 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 			cur = &glyphRun{face: g.Face, size: g.Size, x: x + g.XOff, y: -g.YOff, offset: isolate, actual: actual, mapped: g.Mapped && !offset}
 			runs = append(runs, cur)
 		}
-		natural := g.Face.Font.Advance(g.ID) * g.Size / g.Face.Font.UnitsPerEm
+		hs := cv.hscale
+		if hs == 0 {
+			hs = 1
+		}
+		natural := g.Face.Font.Advance(g.ID) * g.Size / g.Face.Font.UnitsPerEm * hs
 		want := g.Advance
 		if advances != nil {
 			want = advances[i]
@@ -109,7 +113,8 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 		}
 		cur.items = append(cur.items, e.code(g.ID, text))
 		if d := want - natural; math.Abs(d) > 1e-6 && (!isolate || cur.mapped) {
-			cur.items = append(cur.items, -d*1000/g.Size)
+			// (Adjustments are scaled with the glyphs.)
+			cur.items = append(cur.items, -d*1000/g.Size/hs)
 		}
 		x += want
 	}
@@ -124,12 +129,16 @@ func (cv *canvas) drawGlyphs(runes []rune, glyphs []text.Glyph, advances []float
 	for _, r := range runs {
 		name, _ := cv.fontName(r.face.Font)
 		cv.c.SetFont(name, r.size)
+		hs := cv.hscale
+		if hs == 0 {
+			hs = 1
+		}
 		matrix := func() {
 			if m := r.face.SynthMatrix; r.face.SynthItalic {
 				// Slanted like fontconfig's matrix (text space is y-up).
-				cv.c.SetTextMatrix(m[0], -m[2], m[1], -m[3], r.x, y+r.y)
+				cv.c.SetTextMatrix(m[0]*hs, -m[2]*hs, m[1], -m[3], r.x, y+r.y)
 			} else {
-				cv.c.SetTextMatrix(1, 0, 0, -1, r.x, y+r.y)
+				cv.c.SetTextMatrix(hs, 0, 0, -1, r.x, y+r.y)
 			}
 		}
 		show := func() {
@@ -232,8 +241,19 @@ func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 	advances := make([]float64, len(glyphs))
 	total := 0.0
 	tabs := 0
+	scale := b.Expansion
+	if scale == 0 {
+		scale = 1
+	}
 	for i, g := range glyphs {
 		advances[i] = g.Advance
+		if scale != 1 {
+			switch sh.Runes[g.Start] {
+			case ' ', 0xa0, '\t', '\n':
+			default:
+				advances[i] *= scale
+			}
+		}
 		for k := g.Start; k < g.End; k++ {
 			switch sh.Runes[k] {
 			case ' ', 0xa0:
@@ -270,6 +290,8 @@ func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 	}
 	glyphs, advances = visualOrder(b, glyphs, advances)
 	baseline := b.Y + b.Baseline
+	cv.hscale = scale
+	defer func() { cv.hscale = 0 }()
 	// Text shadows.
 	if shadows, ok := b.Style.Get(css.PTextShadow).([]css.Shadow); ok {
 		for i := len(shadows) - 1; i >= 0; i-- {
@@ -293,6 +315,7 @@ func (cv *canvas) drawText(b *layout.Box, decos []decoration) {
 		cv.textStroke = textStroke{w.V, b.Style.Color(css.PWebkitTextStrokeColor)}
 	}
 	x := cv.drawGlyphs(runes, glyphs, advances, b.X, baseline, fill)
+	cv.hscale = 0
 	if hsh != nil {
 		cv.drawGlyphs(hsh.Runes, hsh.Glyphs, nil, x, baseline, fill)
 	}

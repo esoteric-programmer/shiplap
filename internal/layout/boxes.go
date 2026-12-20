@@ -79,7 +79,10 @@ type Box struct {
 	HyphenW        float64
 	TabOrigin      float64 // origin of tab stops (start of the line)
 	JustifySpacing float64
-	Spec           text.Spec
+	// Expansion scales the glyphs (not the spaces) horizontally in
+	// justified lines (font expansion, see expansion.go); 0 means 1.
+	Expansion float64
+	Spec      text.Spec
 	Metrics        text.Metrics
 
 	// Replaced boxes.

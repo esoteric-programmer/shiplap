@@ -1172,6 +1172,8 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 		// text-wrap-style: pretty may shrink spaces (see pretty.go).
 		if extra > 0 || (extra < -1e-6 && style.Kw(css.PTextWrapStyle) == "pretty") {
 			if n := countSpaces(line); n > 0 {
+				// Font expansion takes its share (expansion.go).
+				extra -= it.expandLine(line, extra, n)
 				addJustification(line, extra/float64(n))
 				width = positionInline(line, x0+textIndent) - hang
 				justified = true

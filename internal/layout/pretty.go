@@ -219,8 +219,11 @@ func (it *lineIterator) shrinkRoom(avail float64) float64 {
 func (it *lineIterator) ratio(c breakCand, avail float64) float64 {
 	slack := avail - c.width
 	em := it.src.Style.FontSize()
+	// The glyphs of justified lines stretch and shrink too
+	// (expansion.go).
+	font := it.expansionCapacity(c.width, c.spaces)
 	if slack < 0 {
-		shrink := float64(c.spaces) * em / 9
+		shrink := float64(c.spaces)*em/9 + font
 		if shrink <= 0 {
 			return -100
 		}
@@ -230,7 +233,7 @@ func (it *lineIterator) ratio(c breakCand, avail float64) float64 {
 	if it.justified() {
 		// Lines without spaces cannot stretch: they are rated as if
 		// they had half a space, so that fuller lines rate better.
-		stretch = math.Max(float64(c.spaces), 0.5) * em / 6
+		stretch = math.Max(float64(c.spaces), 0.5)*em/6 + font
 	} else {
 		// Ragged lines: a flexible right margin, like \raggedright.
 		stretch = 2 * em
@@ -409,7 +412,7 @@ func (it *lineIterator) fitting(cands []breakCand, avail float64, end linePos) [
 	for _, c := range cands {
 		room := 0.0
 		if it.justified() {
-			room = float64(c.spaces) * em / 9
+			room = float64(c.spaces)*em/9 + it.expansionCapacity(c.width, c.spaces)
 		}
 		if c.width <= avail+room+1e-6 && (!end.less(c.pos) || it.justified()) || c.pos == end {
 			out = append(out, c)

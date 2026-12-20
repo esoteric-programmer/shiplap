@@ -196,8 +196,12 @@ func TestAnywherePrefersGoodBreaks(t *testing.T) {
 				}
 			}
 			// The long word is broken between letters, but only it.
+			// (Pretty wrapping may leave "zz" alone on the last line
+			// rather than the end of the long word on an unjustified
+			// line.)
 			ls := paras[1]
-			if len(ls) < 3 || ls[0] != "a" || !strings.HasSuffix(ls[len(ls)-1], "yy zz") {
+			joined := " " + strings.Join(ls, " ") + " "
+			if len(ls) < 3 || ls[0] != "a" || !strings.Contains(joined, " yy ") || !strings.HasSuffix(joined, " zz ") {
 				t.Errorf("%s %s: long word lines %q", style, wrap, ls)
 			}
 		}
@@ -355,6 +359,53 @@ func TestPrettyWholeParagraph(t *testing.T) {
 		for _, w := range ws {
 			if w > avail[k]+0.5 {
 				t.Errorf("page %d: line of %.1f in %.1f", k, w, avail[k])
+			}
+		}
+	}
+}
+
+func TestFontExpansion(t *testing.T) {
+	txt := strings.Repeat("Typography is the art and technique of arranging type to make written language legible, readable and appealing. ", 4)
+	for _, justify := range []string{"auto", "inter-word"} {
+		for _, wrap := range []string{"auto", "pretty"} {
+			src := `<style>p{font:10pt "DejaVu Serif";width:80mm;text-align:justify;text-justify:` + justify + `;text-wrap-style:` + wrap + `}</style><p lang=en>` + txt + `</p>`
+			doc, _ := render(t, src, nil)
+			expanded := 0
+			for _, p := range doc.lpages() {
+				p.Box.Descendants(func(b *layout.Box) {
+					if b.Kind != layout.KLine {
+						return
+					}
+					scale := 0.0
+					b.Descendants(func(d *layout.Box) {
+						if d.Kind == layout.KText && d.Expansion != 0 {
+							if scale != 0 && d.Expansion != scale {
+								t.Errorf("line with several expansions")
+							}
+							scale = d.Expansion
+						}
+					})
+					if scale != 0 {
+						expanded++
+						if math.Abs(scale-1) > 0.02+1e-9 {
+							t.Errorf("%s %s: expansion %v", justify, wrap, scale)
+						}
+					}
+				})
+			}
+			if justify == "auto" && expanded == 0 {
+				t.Errorf("%s %s: no line expanded", justify, wrap)
+			}
+			if justify == "inter-word" && expanded != 0 {
+				t.Errorf("%s %s: %d lines expanded", justify, wrap, expanded)
+			}
+			lines, avail := lineWidths(doc)
+			for k, ws := range lines {
+				for i, w := range ws[:len(ws)-1] {
+					if math.Abs(w-avail[k]) > 0.01 {
+						t.Errorf("%s %s: line %d of %.2f in %.2f", justify, wrap, i, w, avail[k])
+					}
+				}
 			}
 		}
 	}
