@@ -527,19 +527,60 @@ flags are lost) and `font-synthesis`, `text-underline-position`,
 `text-decoration-skip-ink` (WeasyPrint draws underlines through
 descenders), `text-emphasis`, `-webkit-text-stroke`,
 `-webkit-text-fill-color`, `font-style: oblique <angle>` and emulated
-`font-variant-position` superscripts and subscripts.
+`font-variant-position` superscripts and subscripts. Justified text and
+German and English text also look different on purpose: glyphs of
+justified lines are expanded or compressed by up to 2%, and ligatures
+are not formed across morpheme boundaries (see below).
 
 `text-wrap-style: pretty` (and `text-wrap`, `text-wrap-mode`,
-`hyphenate-limit-lines`), ignored by WeasyPrint, breaks lines like TeX
-within a window of three lines: each possible break is rated by the
-stretching or shrinking of its spaces (justified lines may shrink them by
-up to a ninth of an em, ragged lines have a 2em flexible margin like
-`\raggedright`), with demerits for hyphens, consecutive hyphens, changes
-of tightness, a hyphen on the last line of a page and very short last
-lines. Lines that would be too loose are only used when nothing better
-fits, and then the usual break is taken: unlike TeX without `\sloppy`,
-text never runs out of its box. `text-wrap-style: balance` gives the
-lines of short blocks (up to 10 lines, e.g. headings) equal lengths.
+`hyphenate-limit-lines`), ignored by WeasyPrint, breaks paragraphs as a
+whole like TeX (Knuth and Plass): the breaks of the rest of the
+paragraph are chosen together, by a dynamic program over the break
+positions whose work grows linearly with the length of the paragraph.
+Each line is rated by the stretching or shrinking of its spaces
+(justified lines may shrink them by up to a ninth of an em, ragged lines
+have a 2em flexible margin like `\raggedright`), with demerits for
+hyphens, consecutive hyphens, changes of tightness, a hyphenated
+penultimate line (`\finalhyphendemerits`), a hyphen on the last line of a
+page (when the page ends within 8 lines), very short last lines and a
+last line holding only the end of a hyphenated word. As in TeX, a first
+pass keeps the badness of lines within 200, a second one within 800, and
+a last one takes any lines (like `\sloppy`): text never runs out of its
+box. The plan assumes that the following lines have the width of the
+current one; lines beside floats of another width plan the rest again
+(paragraphs planned again more than four times rate a window of three
+lines instead). German hyphenation points are weighted like LaTeX's
+autotype package (`hyphenation=weighted`): breaks at the joints of
+compounds and derived words ("Mineral-wasser-flasche") cost less than
+breaks inside their parts (penalties 30, 60 and 90 instead of 50).
+`text-wrap-style: balance` gives the lines of short blocks (up to 10
+lines, e.g. headings) equal lengths.
+
+Justified lines with `text-justify: auto` (the default) use font
+expansion, like pdfTeX with microtype's defaults: the glyphs of a line
+are scaled horizontally by up to 2%, sharing the adjustment of the line
+with the spaces, so that word spaces vary less. CSS Text 3 lets
+justification use "glyph compression" with `text-justify: auto`;
+`text-justify: inter-word` only changes the spaces, like browsers and
+WeasyPrint. Pretty line breaking counts the stretch and shrink of the
+glyphs. (12 reftests of justification fail because of it, their
+references being drawn with word spacing only.)
+
+Typographic ligatures do not span the morpheme boundaries of German and
+English words (`lang` attribute), like LaTeX's selnolig and autotype
+packages: "Auflage", "Schilfflöte", "Kaufleute", "shelfful", "selfish"
+are set without their fl, ff or fi ligature, "offen" or "office" with
+it. German boundaries come from autotype's ligature patterns, English
+ones from a short list of compounds and suffixes.
+
+Optical margin alignment is an extension:
+`-weasyprint-go-margin-protrusion: auto` (inherited, `none` by default)
+makes the characters at the edges of each line protrude into the
+margins, like pdfTeX's character protrusion as set up by microtype:
+hyphens and punctuation most, quotes and dashes half their width, some
+letters (A, T, V, W, Y...) a little. Justified lines stretch by the
+protruding amounts; lines are broken without them (as with
+`\pdfprotrudechars=1`), and right-to-left lines do not protrude.
 
 `word-break: break-all` treats letters, numbers and the symbols of class
 AL (`=`, `*`, `#`…) as ideographs, as CSS Text 3 says: breaks between
@@ -858,15 +899,15 @@ needing JavaScript excluded (757):
 
 | Directory | Tests | WeasyPrint-Go | WeasyPrint | Only Go passes | Only WeasyPrint passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `css/CSS2` | 5933 | 4657 (78%) | 4472 (75%) | 213 | 28 |
+| `css/CSS2` | 5933 | 4656 (78%) | 4472 (75%) | 213 | 29 |
 | `css/css-break` | 1191 | 246 (21%) | 171 (14%) | 95 | 20 |
 | `css/css-flexbox` | 958 | 668 (70%) | 588 (61%) | 97 | 17 |
 | `css/css-images` | 425 | 254 (60%) | 107 (25%) | 152 | 5 |
 | `css/css-multicol` | 404 | 131 (32%) | 119 (29%) | 21 | 9 |
 | `css/css-page` | 223 | 132 (59%) | 119 (53%) | 14 | 1 |
 | `css/css-sizing` | 572 | 268 (47%) | 138 (24%) | 137 | 7 |
-| `css/css-text` | 1452 | 963 (66%) | 717 (49%) | 264 | 18 |
-| total | 11158 | 7319 (66%) | 6431 (58%) | 993 | 105 |
+| `css/css-text` | 1452 | 952 (66%) | 717 (49%) | 261 | 26 |
+| total | 11158 | 7307 (65%) | 6431 (58%) | 990 | 114 |
 
 Browsers pass most of these tests; many failures of both engines are
 features they do not support (vertical writing modes, `contain`,

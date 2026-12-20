@@ -19,6 +19,14 @@ they are what babel loads for `\babelprovide[hyphenrules=ngerman-x-latest]`
 (`dehyphn-x-2024-02-28.pat`, `dehypht-x-…`, `dehyphts-x-…`). Their data
 license is `LICENSE-dehyph-exptl.txt`.
 
+The `autotype-*` files are the pattern sets of the LuaLaTeX package
+[autotype](https://ctan.org/pkg/autotype) version 0.5 (2023-10-19), by the
+same team and under the same MIT license (their headers are the
+`autotype-*.header.txt` files): primary and secondary hyphenation points
+(the joints of compounds and derived words, for weighted hyphenation with
+`text-wrap-style: pretty`) for `de-1996`, `de-1901` and `de-ch-1901`,
+and the ligature breaking points of German words (`ligbreak-de`).
+
 Language tags map to pattern sets like babel does: `de` (reformed),
 `de-1901`, `de-CH-1901`; `en`/`en-US`, `en-GB` (also `en-AU`, `en-NZ`,
 `en-IE`, `en-ZA`, `en-IN`); `el` (monotonic), `el-polyton`; `grc`;
