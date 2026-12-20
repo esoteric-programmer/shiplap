@@ -1412,13 +1412,16 @@ var (
 	PLink          = def("link", false, Keyword("none"), parseLink)
 	PAnchor        = def("anchor", false, Keyword("none"), parseAnchor)
 
-	PTransform            = def("transform", false, Keyword("none"), parseTransform)
-	PTransformOrigin      = def("transform-origin", false, Position{"left", Percent(50), "top", Percent(50)}, parseSinglePosition)
-	PObjectFit            = def("object-fit", false, Keyword("fill"), kw("fill", "contain", "cover", "none", "scale-down"))
-	PContain              = def("contain", false, Keyword("none"), parseContain)
-	PAspectRatio          = def("aspect-ratio", false, AspectRatio{Auto: true}, parseAspectRatio)
-	PLineBreak            = def("line-break", true, Keyword("auto"), kw("auto", "loose", "normal", "strict", "anywhere"))
-	PTextJustify          = def("text-justify", true, Keyword("auto"), kw("auto", "none", "inter-word", "inter-character", "distribute"))
+	PTransform       = def("transform", false, Keyword("none"), parseTransform)
+	PTransformOrigin = def("transform-origin", false, Position{"left", Percent(50), "top", Percent(50)}, parseSinglePosition)
+	PObjectFit       = def("object-fit", false, Keyword("fill"), kw("fill", "contain", "cover", "none", "scale-down"))
+	PContain         = def("contain", false, Keyword("none"), parseContain)
+	PAspectRatio     = def("aspect-ratio", false, AspectRatio{Auto: true}, parseAspectRatio)
+	PLineBreak       = def("line-break", true, Keyword("auto"), kw("auto", "loose", "normal", "strict", "anywhere"))
+	PTextJustify     = def("text-justify", true, Keyword("auto"), kw("auto", "none", "inter-word", "inter-character", "distribute"))
+	// PMarginProtrusion is an extension: optical margin alignment
+	// (microtype's protrusion), off by default.
+	PMarginProtrusion     = def("-weasyprint-go-margin-protrusion", true, Keyword("none"), kw("none", "auto"))
 	PObjectPosition       = def("object-position", false, Position{"left", Percent(50), "top", Percent(50)}, parseSinglePosition)
 	PImageRendering       = def("image-rendering", true, Keyword("auto"), kw("auto", "crisp-edges", "pixelated", "smooth", "high-quality"))
 	PClip                 = def("clip", false, Keyword("auto"), parseClip)

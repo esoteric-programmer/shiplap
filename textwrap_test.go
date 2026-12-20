@@ -410,3 +410,42 @@ func TestFontExpansion(t *testing.T) {
 		}
 	}
 }
+
+func TestMarginProtrusion(t *testing.T) {
+	txt := `„Typography is the art and technique of arranging type, to make written language legible, readable and appealing.” `
+	for _, prot := range []string{"none", "auto"} {
+		src := `<style>p{font:10pt "DejaVu Serif";width:60mm;text-align:justify;hyphens:auto;-weasyprint-go-margin-protrusion:` + prot + `}</style><p lang=en>` + strings.Repeat(txt, 3) + `</p>`
+		doc, _ := render(t, src, nil)
+		var left, right []float64
+		var x0, x1 float64
+		for _, p := range doc.lpages() {
+			p.Box.Descendants(func(b *layout.Box) {
+				if b.Kind == layout.KBlock && len(b.Children) > 0 && b.Children[0].Kind == layout.KLine {
+					x0, x1 = b.ContentX(), b.ContentX()+b.W
+					for _, l := range b.Children[:len(b.Children)-1] {
+						first, last := l.Children[0], l.Children[len(l.Children)-1]
+						left = append(left, first.X)
+						right = append(right, last.X+last.W)
+					}
+				}
+			})
+		}
+		out := 0
+		for i := range left {
+			if left[i] < x0-0.01 || right[i] > x1+0.01 {
+				out++
+			}
+		}
+		if prot == "none" && out != 0 {
+			t.Errorf("none: %d lines outside the box", out)
+		}
+		if prot == "auto" && out == 0 {
+			t.Errorf("auto: no line protrudes")
+		}
+		for i := range left {
+			if left[i] < x0-5 || right[i] > x1+5 {
+				t.Errorf("%s: line %d from %.2f to %.2f in %.2f..%.2f", prot, i, left[i], right[i], x0, x1)
+			}
+		}
+	}
+}

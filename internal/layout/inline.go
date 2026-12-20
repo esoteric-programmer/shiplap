@@ -1165,10 +1165,12 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 		hang = math.Min(hang, math.Max(0, width-(avail-textIndent)))
 	}
 	width -= hang
+	// Characters protruding into the margins (protrusion.go).
+	protL, protR := lineProtrusion(line)
 	// (Last lines are justified with text-align-last: justify.)
 	justified := false
 	if align == "justify" && style.Kw(css.PTextJustify) != "none" {
-		extra := avail - textIndent - width
+		extra := avail - textIndent - width + protL + protR
 		// text-wrap-style: pretty may shrink spaces (see pretty.go).
 		if extra > 0 || (extra < -1e-6 && style.Kw(css.PTextWrapStyle) == "pretty") {
 			if n := countSpaces(line); n > 0 {
@@ -1180,12 +1182,12 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 			}
 		}
 	}
-	offset := 0.0
+	offset := -protL
 	switch align {
 	case "right":
-		offset = avail - textIndent - width
+		offset = avail - textIndent - width + protR
 	case "center":
-		offset = (avail - textIndent - width) / 2
+		offset = (avail-textIndent-width)/2 + (protR-protL)/2
 	}
 	if style.Kw(css.PDirection) == "rtl" && align == "justify" && !justified {
 		offset = avail - textIndent - width
