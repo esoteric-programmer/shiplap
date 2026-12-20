@@ -292,6 +292,10 @@ type Input struct {
 	// Glyphs, if not nil, overrides the nominal glyph of runes (non-zero
 	// entries), e.g. for presentation forms.
 	Glyphs []uint16
+	// NoLigature, if not nil, tells for each rune that no ligature may
+	// join it to the previous one (morpheme boundaries, like a ZWNJ
+	// that does not change the text).
+	NoLigature []bool
 }
 
 // Shape shapes a run. The glyphs are returned in logical order.
@@ -307,6 +311,9 @@ func (p *Plan) Shape(in Input) (out []Glyph) {
 	continued := false
 	for i, r := range in.Runes {
 		g := Glyph{cp: r, Cluster: in.Offset + i, mask: p.globalMask}
+		if in.NoLigature != nil {
+			g.noLig = in.NoLigature[i]
+		}
 		if in.Masks != nil {
 			for k, fm := range formMasks {
 				if in.Masks[i]&(1<<k) != 0 {

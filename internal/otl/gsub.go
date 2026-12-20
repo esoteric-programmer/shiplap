@@ -182,13 +182,24 @@ func (s *shaper) ligature(d data, m *matcher, so, i int) (int, bool) {
 		lig := d.u16(lo)
 		count := int(d.u16(lo + 2))
 		pos, ok := m.matchInput(i, count, func(g uint16, k int) bool { return g == d.u16(lo+4+2*(k-1)) })
-		if !ok {
+		if !ok || s.spansBoundary(pos) {
 			continue
 		}
 		s.ligate(pos, lig)
 		return i + 1, true
 	}
 	return 0, false
+}
+
+// spansBoundary reports whether a ligature of the glyphs at pos would
+// join characters across a boundary of Input.NoLigature.
+func (s *shaper) spansBoundary(pos []int) bool {
+	for k := pos[0] + 1; k <= pos[len(pos)-1]; k++ {
+		if s.buf[k].noLig {
+			return true
+		}
+	}
+	return false
 }
 
 // ligate replaces the glyphs at pos by a ligature glyph.

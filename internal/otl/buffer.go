@@ -41,6 +41,9 @@ type Glyph struct {
 	ignorable   bool
 	hidden      bool // default ignorables never skipped (CGJ, FVS, tags)
 	zwnj, zwj   bool
+	// noLig: no ligature may join this glyph to the previous one
+	// (Input.NoLigature).
+	noLig       bool
 	attachChain int
 	attachType  uint8
 	// letterOrMark: the general category is a letter, mark or Cf, Cn, Co

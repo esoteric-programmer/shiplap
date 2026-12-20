@@ -7,6 +7,7 @@ import (
 
 	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
 	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/weasyprint-go/internal/hyphen"
 	"github.com/esoteric-programmer/weasyprint-go/internal/otl"
 	"github.com/esoteric-programmer/weasyprint-go/internal/unorm"
 )
@@ -309,6 +310,9 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 			mapped[i] = up
 		}
 	}
+	// Morpheme boundaries that ligatures must not span (German and
+	// English, like LaTeX's selnolig and autotype).
+	noLig := ligatureBreaks(runes, spec.Lang)
 	// Runs.
 	var runs []shapeRun
 	for i := 0; i < n; {
@@ -383,6 +387,9 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 				rs = append(rs, m...)
 			}
 			in = otl.Input{Runes: rs, Size: size}
+		}
+		if noLig != nil && origin == nil {
+			in.NoLigature = noLig[r.start:r.end]
 		}
 		var lamAlefs map[int]uint16
 		if forms != nil && otl.JoiningScript(scriptISO(r.script)) {
@@ -579,6 +586,35 @@ func (s *Shaper) positionForeignMarks(runes []rune, gl []Glyph) {
 
 // capsEmulated reports whether font-variant-caps is emulated for a face
 // (the font lacks the OpenType features).
+// ligatureBreaks returns, for each rune, whether ligatures must not join
+// it to the previous one (inside words of the language), or nil.
+func ligatureBreaks(runes []rune, lang string) []bool {
+	if lang == "" {
+		return nil
+	}
+	var out []bool
+	for i := 0; i < len(runes); {
+		if !hyphen.IsWordRune(runes[i]) {
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(runes) && hyphen.IsWordRune(runes[j]) {
+			j++
+		}
+		if j-i >= 4 {
+			for _, p := range hyphen.LigatureBreaks(lang, string(runes[i:j])) {
+				if out == nil {
+					out = make([]bool, len(runes))
+				}
+				out[i+p] = true
+			}
+		}
+		i = j
+	}
+	return out
+}
+
 // isGerman reports whether a language tag is German ("de", "de-DE"...).
 func isGerman(lang string) bool {
 	l := strings.ToLower(lang)
