@@ -504,8 +504,8 @@ type canvas struct {
 	textStroke textStroke
 	// hscale scales the glyphs drawn horizontally (font expansion of
 	// justified lines); 0 means 1.
-	hscale float64
-	textAlpha  [2]float64
+	hscale    float64
+	textAlpha [2]float64
 	// inkGlyphs are the glyphs of the text being drawn, for underlines
 	// skipping their ink.
 	inkGlyphs []inkGlyph

@@ -83,7 +83,7 @@ type Box struct {
 	// justified lines (font expansion, see expansion.go); 0 means 1.
 	Expansion float64
 	Spec      text.Spec
-	Metrics        text.Metrics
+	Metrics   text.Metrics
 
 	// Replaced boxes.
 	Image *images.Image
