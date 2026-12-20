@@ -57,6 +57,7 @@ func TestGrades(t *testing.T) {
 	for word, want := range map[string]string{
 		"Mineralwasser":             "Mi3ne3ral1was3ser",
 		"Dienstaufsichtsbeschwerde": "",
+		"Mineralwasserflasche":      "",
 	} {
 		pts := d.Positions(word, 2, 2)
 		gr := g.Grades(word, pts)

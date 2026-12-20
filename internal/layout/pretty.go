@@ -26,6 +26,7 @@ type breakCand struct {
 	hyphen bool
 	width  float64 // line content width without trailing spaces
 	spaces int     // stretchable spaces in the line
+	grade  uint8   // weight of a hyphenation point (hyphen.GradePrimary...), 0 if not weighted
 }
 
 const (
@@ -39,8 +40,13 @@ const (
 	shortLastLine    = 3000
 	infDemerits      = 1e12
 	prettyTolerance  = 800
+	sloppyTolerance  = 10000 // TeX's inf_bad
 	infeasible       = 1e9
 )
+
+// gradePenalty are the hyphen penalties of weighted hyphenation points
+// (autotype: 30, 60 and 90 instead of TeX's \hyphenpenalty of 50).
+var gradePenalty = [4]float64{hyphenPenalty, 30, 60, 90}
 
 // chooseBreak returns the end of the line starting at start.
 func (it *lineIterator) chooseBreak(start linePos, x0, indent, avail, y float64, placed map[int]*Box) (linePos, bool, []int, bool) {
@@ -58,6 +64,14 @@ func (it *lineIterator) chooseBreak(start linePos, x0, indent, avail, y float64,
 	if style != "pretty" || forced || newFloat || len(waiting) > 0 || end.item >= len(it.fl.items) || it.restIsEmpty(end) {
 		it.track(end, forced, nil)
 		return end, forced, waiting, newFloat
+	}
+	// The breaks of the whole paragraph (knuth.go), unless the line is
+	// restyled by ::first-line.
+	if !it.noPlan {
+		if c, ok := it.planned(start, indent, avail, y); ok {
+			it.track(c.pos, false, []breakCand{c}, avail-indent)
+			return c.pos, false, waiting, false
+		}
 	}
 	cands := it.measure(start, indent, avail+it.shrinkRoom(avail))
 	if len(cands) < 2 {
@@ -246,12 +260,26 @@ func (it *lineIterator) demerits(c breakCand, avail float64, hyphRun, prevFit in
 		return infDemerits
 	}
 	b := 100 * math.Abs(r*r*r)
-	if b > prettyTolerance {
-		return infeasible + infeasible*(avail-c.width)/avail
+	tol := it.tolerance
+	if tol == 0 {
+		tol = prettyTolerance
+	}
+	if b > tol {
+		if tol < sloppyTolerance {
+			return infeasible + infeasible*(avail-c.width)/avail
+		}
+		// \sloppy: any line, as bad as TeX's infinite badness at most.
+		b = math.Min(b, sloppyTolerance)
 	}
 	d := (lineDemerits + b) * (lineDemerits + b)
 	if c.hyphen {
-		d += hyphenPenalty * hyphenPenalty
+		p := float64(hyphenPenalty)
+		if c.grade >= 1 && c.grade <= 3 {
+			// autotype's penalties for primary, secondary and
+			// tertiary points.
+			p = gradePenalty[c.grade]
+		}
+		d += p * p
 		if hyphRun > 0 {
 			d += doubleHyphen
 		}

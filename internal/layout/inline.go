@@ -154,6 +154,9 @@ type flatItem struct {
 	// autoHyph maps automatic hyphenation points to the start of their
 	// word (rune indexes).
 	autoHyph map[int]int
+	// hyphGrade grades automatic hyphenation points for text-wrap-style:
+	// pretty (hyphen.GradePrimary...), nil when not weighted.
+	hyphGrade map[int]uint8
 	// hyphW caches the width of the hyphenation character.
 	hyphW    float64
 	hyphWSet bool
@@ -408,11 +411,18 @@ type lineIterator struct {
 	hyphRun  int     // consecutive hyphenated lines so far
 	prevFit  int     // fitness class of the previous line
 	balanced float64 // line width for balance (0: not computed)
+	// Paragraph-wide breaking (knuth.go).
+	plan      *kpPlan
+	replans   int
+	kpFailed  bool
+	kpHash    uint64
+	tolerance float64 // badness limit (0: prettyTolerance)
+	noPlan    bool    // the first line restyled by ::first-line
 }
 
 func (c *Context) newLineIterator(line *Box, cb *Box, cbi cbInfo, y, bottomSpace float64, skip Skip, abs, fixed *absList) *lineIterator {
 	it := &lineIterator{c: c, fl: c.flatten(line), src: line, cb: cb, cbi: cbi, y: y, bottomSpace: bottomSpace,
-		abs: abs, fixed: fixed, first: skip == nil, atomics: map[int]*Box{}}
+		abs: abs, fixed: fixed, first: skip == nil, atomics: map[int]*Box{}, prevFit: 2}
 	if skip != nil {
 		k, _ := skipFirst(skip)
 		it.pos = decodePos(k)
@@ -434,7 +444,12 @@ func (it *lineIterator) next() (*Box, Skip, bool) {
 	fl, src, atomics := it.fl, it.src, it.atomics
 	clone := it.c.firstLineClone(src)
 	it.fl, it.src, it.atomics = it.c.flatten(clone), clone, map[int]*Box{}
+	it.noPlan = true
+	measured := it.measured
+	it.measured = nil
 	line, skip, ok := it.nextLine()
+	it.noPlan = false
+	it.measured, it.rated = measured, nil
 	pos, done := it.pos, it.done
 	it.fl, it.src, it.atomics = fl, src, atomics
 	if !ok || done || skip == nil {
@@ -682,6 +697,12 @@ func (c *Context) addAutoHyphens(it *flatItem) {
 			limits[i] = def
 		}
 	}
+	// Weighted points (German), for the line breaking of
+	// text-wrap-style: pretty, like autotype's weighted hyphenation.
+	var grader *hyphen.Grader
+	if st.Kw(css.PTextWrapStyle) == "pretty" {
+		grader = hyphen.GraderFor(string(lang))
+	}
 	runes := it.shaped.Runes
 	for i := 0; i < len(runes); {
 		if !hyphen.IsWordRune(runes[i]) {
@@ -696,7 +717,13 @@ func (c *Context) addAutoHyphens(it *flatItem) {
 		// across text boxes are not hyphenated.
 		soft := (i > 0 && runes[i-1] == 0xad) || (j < len(runes) && runes[j] == 0xad)
 		if !soft && j-i >= limits[0] {
-			for _, p := range dict.Positions(string(runes[i:j]), limits[1], limits[2]) {
+			word := string(runes[i:j])
+			pts := dict.Positions(word, limits[1], limits[2])
+			var grades []uint8
+			if grader != nil {
+				grades = grader.Grades(word, pts)
+			}
+			for k, p := range pts {
 				if b := it.breaks[i+p]; p <= 0 || p >= j-i || b != text.BreakNone && b != text.BreakEmergency {
 					continue
 				}
@@ -705,6 +732,12 @@ func (c *Context) addAutoHyphens(it *flatItem) {
 				}
 				it.breaks[i+p] = text.BreakHyphen
 				it.autoHyph[i+p] = i
+				if grades != nil {
+					if it.hyphGrade == nil {
+						it.hyphGrade = map[int]uint8{}
+					}
+					it.hyphGrade[i+p] = grades[k]
+				}
 			}
 		}
 		i = j
@@ -774,7 +807,11 @@ func (it *lineIterator) breakLine(start linePos, x, maxX, y float64, placed map[
 	xContent, spaces, trailing := x, 0, 0
 	record := func(pos linePos, hyphen bool, w float64) {
 		if it.collect != nil {
-			*it.collect = append(*it.collect, breakCand{pos: pos, hyphen: hyphen, width: w - lineStartX, spaces: spaces - trailing})
+			c := breakCand{pos: pos, hyphen: hyphen, width: w - lineStartX, spaces: spaces - trailing}
+			if hyphen && pos.item < len(items) {
+				c.grade = items[pos.item].hyphGrade[pos.r]
+			}
+			*it.collect = append(*it.collect, c)
 		}
 	}
 	overflowWrap := it.src.Style.Kw(css.POverflowWrap)

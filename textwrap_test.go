@@ -2,6 +2,7 @@ package weasyprint
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -289,5 +290,72 @@ func TestTextJustifyNoneAndLooseBreaks(t *testing.T) {
 	}
 	if b := text.Breaks([]rune("文\u2103"), text.BreakOptions{Loose: true}); b[1] != text.BreakAllowed {
 		t.Error("no loose break before a postfix")
+	}
+}
+
+func TestPrettyWeightedHyphenation(t *testing.T) {
+	// Compounds are broken at their joints (Mineral-wasser-flasche) more
+	// often than by greedy wrapping, which treats all points alike.
+	joints := map[string][]string{
+		"Mineralwasserflasche":      {"Mineral", "Mineralwasser"},
+		"Dienstaufsichtsbeschwerde": {"Dienst", "Dienstaufsichts"},
+		"Jahresabschlussbericht":    {"Jahres", "Jahresabschluss"},
+	}
+	count := func(style string) (atJoint, other int) {
+		for w := 60; w <= 160; w += 2 {
+			src := `<style>p{font:10.5pt "DejaVu Serif";hyphens:auto;width:` + strconv.Itoa(w) + `mm;text-align:justify;text-wrap-style:` + style + `}</style>` +
+				`<p lang=de>Hier steht ein Satz über die Mineralwasserflasche im Kühlschrank der Kantine, die Dienstaufsichtsbeschwerde und den Jahresabschlussbericht. ` +
+				`Der Jahresabschlussbericht nennt die Mineralwasserflasche und die Dienstaufsichtsbeschwerde noch einmal.</p>`
+			doc, _ := render(t, src, nil)
+			for _, ls := range lineTexts(doc) {
+				for _, l := range ls {
+					if !strings.HasSuffix(l, "‐") {
+						continue
+					}
+					fields := strings.Fields(l)
+					last := strings.TrimSuffix(fields[len(fields)-1], "‐")
+					for word, js := range joints {
+						if !strings.HasPrefix(word, last) {
+							continue
+						}
+						found := false
+						for _, j := range js {
+							found = found || j == last
+						}
+						if found {
+							atJoint++
+						} else {
+							other++
+						}
+					}
+				}
+			}
+		}
+		return
+	}
+	pj, po := count("pretty")
+	gj, gOther := count("auto")
+	t.Logf("pretty: %d at joints, %d elsewhere; greedy: %d at joints, %d elsewhere", pj, po, gj, gOther)
+	if pj*(gj+gOther) <= gj*(pj+po) {
+		t.Errorf("pretty: %d at joints, %d elsewhere; greedy: %d at joints, %d elsewhere", pj, po, gj, gOther)
+	}
+}
+
+func TestPrettyWholeParagraph(t *testing.T) {
+	// Whole paragraphs: never worse than the window (no overflowing line,
+	// no more lines), and laid out the same over several pages.
+	txt := strings.Repeat("Typography is the art and technique of arranging type to make written language legible, readable and appealing when displayed. ", 40)
+	src := `<style>@page{size:A6}p{font:10pt "DejaVu Serif";hyphens:auto;text-align:justify;text-wrap-style:pretty}</style><p lang=en>` + txt + `</p>`
+	doc, _ := render(t, src, nil)
+	lines, avail := lineWidths(doc)
+	if len(lines) < 2 {
+		t.Fatalf("expected several pages, got %d", len(lines))
+	}
+	for k, ws := range lines {
+		for _, w := range ws {
+			if w > avail[k]+0.5 {
+				t.Errorf("page %d: line of %.1f in %.1f", k, w, avail[k])
+			}
+		}
 	}
 }

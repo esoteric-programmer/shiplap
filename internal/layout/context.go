@@ -37,6 +37,8 @@ func skipFirst(s Skip) (int, Skip) {
 // Context holds the layout state.
 type Context struct {
 	Shaper *text.Shaper
+	// kpPlans keeps the line breaks planned for paragraphs (knuth.go).
+	kpPlans map[kpCacheKey]*kpPlan
 	// BreakAllLastResort makes break-all breaks emergency breaks, used
 	// only when nothing else fits (like WeasyPrint).
 	BreakAllLastResort bool
