@@ -680,7 +680,10 @@ func (c *Context) tableLayout(table *Box, bottomSpace float64, skip Skip, wrappe
 		if ng != nil {
 			newChildren = append(newChildren, ng)
 			posY += h
-			rowsOnPage += nrows
+			if !g.IsHeader {
+				// (A header alone does not keep the table on the page.)
+				rowsOnPage += nrows
+			}
 		}
 		if rs != nil || ng == nil {
 			if ng == nil && rowsOnPage == 0 && !pageIsEmpty {

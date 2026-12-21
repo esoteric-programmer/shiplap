@@ -378,3 +378,28 @@ func TestUserStylesheetPrecedence(t *testing.T) {
 		t.Errorf("page size %vx%v, want the !important 100x100", p.Width, p.Height)
 	}
 }
+
+func TestTableHeaderAloneMoves(t *testing.T) {
+	// A table whose header fits at the bottom of the page but none of
+	// its rows goes to the next page whole: a header alone does not keep
+	// the table on the page (veraPDF rejected the tagged header without
+	// rows).
+	src := `<style>@page{size:A6;margin:10mm}body{margin:0;font:12px "DejaVu Sans"}td,th{border:1px solid;height:12mm}</style>` +
+		`<div style="height:110mm"></div><table><thead><tr><th>Header</th></tr></thead><tbody><tr><td>Row 1</td></tr><tr><td>Row 2</td></tr></tbody></table>`
+	doc, _ := render(t, src, nil)
+	pages := doc.lpages()
+	if len(pages) != 2 {
+		t.Fatalf("%d pages", len(pages))
+	}
+	for i, p := range pages {
+		tables := 0
+		p.Box.Descendants(func(b *layout.Box) {
+			if b.Kind == layout.KTable {
+				tables++
+			}
+		})
+		if want := i; tables != want {
+			t.Errorf("page %d: %d tables, want %d", i+1, tables, want)
+		}
+	}
+}
