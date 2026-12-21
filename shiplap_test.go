@@ -403,3 +403,28 @@ func TestTableHeaderAloneMoves(t *testing.T) {
 		}
 	}
 }
+
+func TestTableHeaderTallRow(t *testing.T) {
+	// On an empty page, the first row after the header is laid out as if
+	// the page were empty: a row taller than the page, or one that only
+	// fits without the header, stays under the header instead of being
+	// pushed to the next page again and again.
+	src := `<style>@page{size:A6;margin:10mm}body{margin:0;font:12px "DejaVu Sans"}td,th{border:1px solid}th{height:12mm}</style>` +
+		`<table><thead><tr><th>Header</th></tr></thead><tbody><tr><td style="height:200mm">Tall</td></tr><tr><td>Row 2</td></tr></tbody></table>` +
+		`<table><thead><tr><th>Header B</th></tr></thead><tbody><tr><td style="height:120mm">Almost</td></tr><tr><td>Row B2</td></tr></tbody></table>`
+	doc, _ := render(t, src, nil)
+	var texts []string
+	for _, p := range doc.lpages() {
+		var sb strings.Builder
+		p.Box.Descendants(func(b *layout.Box) {
+			if b.Kind == layout.KText && b.Shaped != nil {
+				sb.WriteString(string(b.Shaped.Runes[b.Start:b.End]) + "|")
+			}
+		})
+		texts = append(texts, sb.String())
+	}
+	want := []string{"Header|Tall|", "Header|Row 2|", "Header B|Almost|", "Header B|Row B2|"}
+	if strings.Join(texts, " / ") != strings.Join(want, " / ") {
+		t.Errorf("pages %q, want %q", texts, want)
+	}
+}
