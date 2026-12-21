@@ -412,14 +412,17 @@ type lineIterator struct {
 	prevFit  int     // fitness class of the previous line
 	balanced float64 // line width for balance (0: not computed)
 	// Paragraph-wide breaking (knuth.go).
-	plan      *kpPlan
-	replans   int
-	kpFailed  bool
-	kpHash    uint64
-	page      pageStart // the first planned line (knuth.go)
-	count     int       // lines laid out
-	tolerance float64   // badness limit (0: prettyTolerance)
-	noPlan    bool      // the first line restyled by ::first-line
+	plan     *kpPlan
+	replans  int
+	kpFailed bool
+	kpHash   uint64
+	page     pageStart // the first planned line (knuth.go)
+	// fitSpacing and fitScale are the space adjustment and expansion of
+	// the previous justified line (expansion.go).
+	fitSpacing, fitScale float64
+	count                int     // lines laid out
+	tolerance            float64 // badness limit (0: prettyTolerance)
+	noPlan               bool    // the first line restyled by ::first-line
 }
 
 func (c *Context) newLineIterator(line *Box, cb *Box, cbi cbInfo, y, bottomSpace float64, skip Skip, abs, fixed *absList) *lineIterator {
@@ -1145,6 +1148,7 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 	removeTrailingSpaces(line)
 	// Horizontal layout.
 	it.sizeInlines(line)
+	it.italicCorrection(line)
 	width := positionInline(line, x0+textIndent)
 	// Leaders fill the remaining space.
 	expandLeaders(line, avail-textIndent-width)
@@ -1189,8 +1193,19 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 				addJustification(line, extra/float64(n))
 				width = positionInline(line, x0+textIndent) - hang
 				justified = true
+				it.fitSpacing = extra / float64(n)
 			}
 		}
+	}
+	if !justified && last {
+		// The last line spaced like the line before it (expansion.go).
+		if it.fitLastLine(line, avail-textIndent-width+protL+protR, align) {
+			width = positionInline(line, x0+textIndent) - hang
+			justified = true
+		}
+	}
+	if !justified {
+		it.fitSpacing, it.fitScale = 0, 0
 	}
 	offset := -protL
 	switch align {

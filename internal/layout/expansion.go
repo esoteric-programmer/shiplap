@@ -45,6 +45,7 @@ func (it *lineIterator) expansionCapacity(width float64, spaces int) float64 {
 // expandLine scales the glyphs of a line to be justified by extra (with
 // n spaces) and returns the width they add.
 func (it *lineIterator) expandLine(line *Box, extra float64, n int) float64 {
+	it.fitScale = 1
 	if !it.expands() || extra == 0 {
 		return 0
 	}
@@ -68,9 +69,52 @@ func (it *lineIterator) expandLine(line *Box, extra float64, n int) float64 {
 		e = math.Max(r, -1) * maxExpansion
 	}
 	if math.Abs(e) < 1e-5 {
+		it.fitScale = 1
 		return 0
 	}
+	it.fitScale = 1 + e
 	return expandBoxes(line, 1+e)
+}
+
+// fitLastLine sets the last line of a justified paragraph (aligned to
+// its start) with half the stretching of its spaces and glyphs of the
+// line before it, like e-TeX's \lastlinefit=500: the end of the
+// paragraph does not look tighter than the lines above, without copying
+// a very loose line (the stretching is at most the normal stretch of the
+// spaces, a sixth of an em). A last line that would then not fit (it is
+// nearly full) is justified. extra is the room left on the line. It
+// reports whether the line was changed.
+func (it *lineIterator) fitLastLine(line *Box, extra float64, align string) bool {
+	if !it.expands() || it.fitSpacing <= 0 || extra <= 0 || it.src.Style.Kw(css.PDirection) == "rtl" {
+		return false
+	}
+	switch align {
+	case "start", "left", "justify":
+	default:
+		return false
+	}
+	n := countSpaces(line)
+	if n == 0 {
+		return false
+	}
+	scale := it.fitScale
+	if scale == 0 {
+		scale = 1
+	}
+	spacing := math.Min(it.fitSpacing, it.src.Style.FontSize()/3) / 2
+	scale = 1 + (scale-1)/2
+	added := glyphWidth(line)*(scale-1) + spacing*float64(n)
+	if added > extra {
+		// Nearly full: justified.
+		extra -= it.expandLine(line, extra, n)
+		addJustification(line, extra/float64(n))
+		return true
+	}
+	if scale != 1 {
+		expandBoxes(line, scale)
+	}
+	addJustification(line, spacing)
+	return true
 }
 
 // glyphWidth returns the width of the text of a line without its spaces.

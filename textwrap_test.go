@@ -507,3 +507,65 @@ func TestPrettyPageBreaks(t *testing.T) {
 		t.Errorf("%d documents: %d pages with a gap, %d ending with a hyphen", docs, gaps, hyphens)
 	}
 }
+
+func TestItalicCorrection(t *testing.T) {
+	// The italic box before ")" is widened, not the one before ".".
+	widened := func(src string, opts *Options) (paren, period bool) {
+		doc, _ := render(t, src, opts)
+		for _, p := range doc.lpages() {
+			p.Box.Descendants(func(b *layout.Box) {
+				if b.Kind != layout.KText || !b.Spec.Italic || b.Shaped == nil {
+					return
+				}
+				natural := b.Shaped.Pos[b.End] - b.Shaped.Pos[b.Start]
+				if b.Expansion != 0 {
+					natural *= b.Expansion
+				}
+				if b.W > natural+0.01 {
+					switch string(b.Shaped.Runes[b.Start:b.End]) {
+					case "leaf":
+						paren = true
+					case "shelf":
+						period = true
+					}
+				}
+			})
+		}
+		return
+	}
+	src := `<style>p{font:16pt "DejaVu Serif";width:120mm;text-align:justify}</style><p lang=en>The word (<i>leaf</i>) and <i>shelf</i>. Some more text for a second line of the paragraph here.</p>`
+	if paren, period := widened(src, nil); !paren || period {
+		t.Errorf("justified: before ')': %v, before '.': %v", paren, period)
+	}
+	if paren, _ := widened(src, &Options{NoFontExpansion: true}); paren {
+		t.Errorf("corrected without font expansion")
+	}
+	if paren, _ := widened(strings.Replace(src, "justify", "left", 1), nil); paren {
+		t.Errorf("corrected in ragged text")
+	}
+}
+
+func TestLastLineFit(t *testing.T) {
+	src := `<style>p{font:12pt "DejaVu Serif";width:90mm;text-align:justify}</style><p lang=en>` +
+		strings.Repeat("Typography is the art and technique of arranging type to make written language legible. ", 3) + `</p>`
+	for _, justify := range []string{"auto", "inter-word"} {
+		doc, _ := render(t, strings.Replace(src, "justify}", "justify;text-justify:"+justify+"}", 1), nil)
+		var lines []*layout.Box
+		for _, p := range doc.lpages() {
+			p.Box.Descendants(func(b *layout.Box) {
+				if b.Kind == layout.KLine {
+					lines = append(lines, b)
+				}
+			})
+		}
+		spacing := 0.0
+		lines[len(lines)-1].Descendants(func(b *layout.Box) {
+			if b.Kind == layout.KText {
+				spacing = math.Max(spacing, b.JustifySpacing)
+			}
+		})
+		if justify == "auto" && spacing <= 0 || justify == "inter-word" && spacing != 0 {
+			t.Errorf("%s: last line spacing %v", justify, spacing)
+		}
+	}
+}
