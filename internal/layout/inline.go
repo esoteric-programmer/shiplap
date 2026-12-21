@@ -1098,7 +1098,7 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 					// A ligature split between lines: like Pango, the
 					// text of the line is shaped again, the ligature
 					// falling apart into the parts of each line.
-					tb.Shaped = it.c.Shaper.Shape(string(item.shaped.Runes[p.r:e]), item.shaped.Spec)
+					tb.Shaped = it.c.Shaper.ShapePart(item.shaped, p.r, e)
 					tb.Start, tb.End = 0, e-p.r
 				}
 				add(tb)
@@ -1148,8 +1148,10 @@ func (it *lineIterator) buildLine(start, end linePos, x0, textIndent, avail, y f
 	removeTrailingSpaces(line)
 	// Horizontal layout.
 	it.sizeInlines(line)
-	it.italicCorrection(line)
 	width := positionInline(line, x0+textIndent)
+	if it.italicCorrection(line, avail-textIndent-width) {
+		width = positionInline(line, x0+textIndent)
+	}
 	// Leaders fill the remaining space.
 	expandLeaders(line, avail-textIndent-width)
 	width = positionInline(line, x0+textIndent)

@@ -16,10 +16,11 @@ import (
 // text-justify: auto, unless font expansion is disabled.
 
 // italicCorrection widens the italic text boxes of a line followed by
-// upright text.
-func (it *lineIterator) italicCorrection(line *Box) {
-	if !it.expands() {
-		return
+// upright text, as long as the line keeps room (the corrections are not
+// counted when lines are broken); it reports whether a box was widened.
+func (it *lineIterator) italicCorrection(line *Box, room float64) bool {
+	if !it.expands() || room <= 0 {
+		return false
 	}
 	// The leaves of the line, in order (nil: anything else).
 	var leaves []*Box
@@ -39,6 +40,7 @@ func (it *lineIterator) italicCorrection(line *Box) {
 		}
 	}
 	walk(line)
+	widened := false
 	for i := 0; i+1 < len(leaves); i++ {
 		a, b := leaves[i], leaves[i+1]
 		if a == nil || b == nil || !a.Spec.Italic || b.Spec.Italic || a.Hyphen != "" {
@@ -52,10 +54,13 @@ func (it *lineIterator) italicCorrection(line *Box) {
 		case '.', ',', ' ', 0xa0, '\t', '\n':
 			continue
 		}
-		if ic := italicOverhang(a); ic > 0 {
+		if ic := italicOverhang(a); ic > 0 && ic <= room {
 			a.W += ic
+			room -= ic
+			widened = true
 		}
 	}
+	return widened
 }
 
 // italicOverhang returns how far the ink of the last glyph of a text box

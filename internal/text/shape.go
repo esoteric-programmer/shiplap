@@ -312,7 +312,11 @@ func (s *Shaper) shapeRuns(sh *Shaped, runeFace []*fonts.Face, levels []uint8, r
 	}
 	// Morpheme boundaries that ligatures must not span (German and
 	// English, like LaTeX's selnolig and autotype).
-	noLig := ligatureBreaks(runes, spec.Lang)
+	noLig := sh.noLig
+	if !sh.noLigSet {
+		noLig = ligatureBreaks(runes, spec.Lang)
+		sh.noLig = noLig
+	}
 	// Runs.
 	var runs []shapeRun
 	for i := 0; i < n; {

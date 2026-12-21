@@ -131,6 +131,11 @@ type Shaped struct {
 	Spec   Spec
 
 	before, after []rune // joining context
+	// noLig tells, for each rune, that no ligature joins it to the
+	// previous one (morpheme boundaries); noLigSet: given, not computed
+	// from the text (parts of a shaped text, see ShapePart).
+	noLig    []bool
+	noLigSet bool
 	// clStart and clEnd are the bounds of the cluster of each rune.
 	clStart, clEnd []int32
 }
@@ -166,7 +171,7 @@ func (s *Shaper) PartWidth(sh *Shaped, start, end int) float64 {
 	if end <= start {
 		return 0
 	}
-	part := s.Shape(string(sh.Runes[start:end]), sh.Spec)
+	part := s.ShapePart(sh, start, end)
 	return part.Pos[len(part.Runes)]
 }
 
@@ -500,8 +505,27 @@ func (s *Shaper) Shape(text string, spec Spec) *Shaped {
 // ShapeContext shapes a text with the characters before and after it in
 // its paragraph, in other inline boxes, for cursive joining.
 func (s *Shaper) ShapeContext(text string, spec Spec, before, after []rune) *Shaped {
-	runes := []rune(text)
-	sh := &Shaped{Runes: runes, Pos: make([]float64, len(runes)+1), Spec: spec, before: before, after: after}
+	return s.shapeContext(&Shaped{Runes: []rune(text), Spec: spec, before: before, after: after})
+}
+
+// ShapePart shapes the runes [start, end) of a shaped text on their own
+// (a part of a ligature split between lines and the rest of its line),
+// with the morpheme boundaries of the whole text: a word cut by a line
+// break keeps the ligatures it had.
+func (s *Shaper) ShapePart(sh *Shaped, start, end int) *Shaped {
+	part := &Shaped{Runes: append([]rune(nil), sh.Runes[start:end]...), Spec: sh.Spec, noLigSet: true}
+	if sh.noLig != nil {
+		part.noLig = append([]bool(nil), sh.noLig[start:end]...)
+		if len(part.noLig) > 0 {
+			part.noLig[0] = false
+		}
+	}
+	return s.shapeContext(part)
+}
+
+func (s *Shaper) shapeContext(sh *Shaped) *Shaped {
+	runes, spec := sh.Runes, sh.Spec
+	sh.Pos = make([]float64, len(runes)+1)
 	if len(runes) == 0 {
 		return sh
 	}

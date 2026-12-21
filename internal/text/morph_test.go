@@ -37,3 +37,27 @@ func TestLigatureBoundaries(t *testing.T) {
 		t.Errorf("English: ligatures %q", got)
 	}
 }
+
+func TestShapePartKeepsBoundaries(t *testing.T) {
+	// The part of a word cut by a line break keeps the ligature
+	// boundaries of the whole word, which its own text may not show.
+	s := NewShaper(fonts.NewLibrary())
+	spec := Spec{Families: []string{"DejaVu Serif"}, Weight: 400, Size: 16, Lang: "de"}
+	if len(ligatures(s.Shape("offen", spec))) != 1 {
+		t.Skip("font without ff ligature")
+	}
+	for _, w := range []string{"Kaufleute", "Auflage", "Schilfflöte", "Dorffest"} {
+		whole := s.Shape(w, spec)
+		if len(ligatures(whole)) != 0 && w != "Schilfflöte" {
+			t.Errorf("%s: ligatures %q", w, ligatures(whole))
+		}
+		for start := 1; start < len(whole.Runes)-1; start++ {
+			part := s.ShapePart(whole, start, len(whole.Runes))
+			for _, l := range ligatures(part) {
+				if w != "Schilfflöte" || l != "fl" {
+					t.Errorf("%s from %d: ligature %q", w, start, l)
+				}
+			}
+		}
+	}
+}
