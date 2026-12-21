@@ -270,4 +270,12 @@ reproduced:
   page is added for them).
 * `::marker` rules setting `content` (such as `li::marker { content: "→ " }`)
   make WeasyPrint crash.
+* Invalid colors in SVG (`fill="#0000000"`) are painted black, also for
+  `stroke` (whose initial value is `none`) and over a valid presentation
+  attribute; here, like other invalid CSS declarations and as in
+  browsers, they are ignored, leaving the attribute, the inherited or the
+  initial value (black fill, no stroke).
+* Color attributes of HTML that are not CSS colors (`bgcolor="#0000000"`,
+  `color="chucknorris"`) are ignored; here they are read with HTML's
+  rules for legacy color values, as in browsers (black, dark red).
 

@@ -53,6 +53,39 @@ type svgRenderer struct {
 
 type svgStyle map[string]string
 
+// validSVGValue reports whether a paint or color value is valid: like
+// other invalid CSS declarations, an invalid one ("#0000000") is ignored,
+// leaving the value of the presentation attribute, the inherited or the
+// initial value (black for fill, none for stroke).
+func validSVGValue(name, v string) bool {
+	lv := strings.ToLower(strings.TrimSpace(v))
+	switch lv {
+	case "inherit", "initial", "unset", "currentcolor", "transparent":
+		return true
+	}
+	switch name {
+	case "fill", "stroke":
+		switch lv {
+		case "none", "context-fill", "context-stroke":
+			return true
+		}
+		if strings.HasPrefix(lv, "url(") {
+			// A paint server, with an optional fallback.
+			i := strings.Index(lv, ")")
+			if i < 0 {
+				return false
+			}
+			fb := strings.TrimSpace(lv[i+1:])
+			return fb == "" || validSVGValue(name, fb)
+		}
+	case "stop-color", "flood-color", "lighting-color", "color":
+	default:
+		return true
+	}
+	_, _, ok := css.ParseColor(v)
+	return ok
+}
+
 func (sr *svgRenderer) style(n *html.Node, parent svgStyle) svgStyle {
 	st := svgStyle{}
 	for k, v := range parent {
@@ -64,7 +97,7 @@ func (sr *svgRenderer) style(n *html.Node, parent svgStyle) svgStyle {
 		name := strings.ToLower(a.Name)
 		if name == "font" {
 			sr.expandFont(st, strings.TrimSpace(a.Value))
-		} else if svgProps[name] {
+		} else if svgProps[name] && validSVGValue(name, a.Value) {
 			st[name] = strings.TrimSpace(a.Value)
 		}
 	}
@@ -93,6 +126,9 @@ func (sr *svgRenderer) style(n *html.Node, parent svgStyle) svgStyle {
 			v := strings.TrimSpace(css.Serialize(d.Value))
 			if d.Name == "font" {
 				sr.expandFont(st, v)
+				continue
+			}
+			if !validSVGValue(d.Name, v) {
 				continue
 			}
 			st[d.Name] = v
