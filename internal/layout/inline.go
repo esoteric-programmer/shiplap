@@ -416,8 +416,10 @@ type lineIterator struct {
 	replans   int
 	kpFailed  bool
 	kpHash    uint64
-	tolerance float64 // badness limit (0: prettyTolerance)
-	noPlan    bool    // the first line restyled by ::first-line
+	page      pageStart // the first planned line (knuth.go)
+	count     int       // lines laid out
+	tolerance float64   // badness limit (0: prettyTolerance)
+	noPlan    bool      // the first line restyled by ::first-line
 }
 
 func (c *Context) newLineIterator(line *Box, cb *Box, cbi cbInfo, y, bottomSpace float64, skip Skip, abs, fixed *absList) *lineIterator {
@@ -435,6 +437,14 @@ func isCollapsibleSpace(it *flatItem, r rune) bool {
 }
 
 func (it *lineIterator) next() (*Box, Skip, bool) {
+	line, skip, ok := it.next0()
+	if ok {
+		it.count++
+	}
+	return line, skip, ok
+}
+
+func (it *lineIterator) next0() (*Box, Skip, bool) {
 	if it.done || !it.first || it.src.FirstLine == nil {
 		return it.nextLine()
 	}

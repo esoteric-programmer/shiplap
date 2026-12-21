@@ -99,6 +99,9 @@ func (it *lineIterator) planned(start linePos, indent, avail, y float64) (breakC
 	if it.kpFailed {
 		return breakCand{}, false
 	}
+	if !it.page.set {
+		it.page = pageStart{set: true, pos: start, indent: indent, avail: avail, fit: it.prevFit, run: it.hyphRun, lines: it.count}
+	}
 	strutH, _ := it.c.strut(it.src.Style)
 	pageLast := it.pageLast(y, strutH)
 	if it.plan == nil {
@@ -219,10 +222,27 @@ func (it *lineIterator) planFrom(start linePos, indent, avail float64, pageLast 
 // kpRun runs the program; it returns the final state of the best
 // sequence of lines (nil if none stays within the tolerance) and false
 // when the paragraph is too long to plan.
+// kpOpts constrain a run of the program: the lines end at anchor (an
+// encoded position; -1: the end of the paragraph), and there are exactly
+// target of them (0: any number). fit and run are the fitness class and
+// hyphen run before the first line.
+type kpOpts struct {
+	target, anchor int
+	fit, run       int
+}
+
 func (it *lineIterator) kpRun(start linePos, indent, avail float64, pageLast int) (*kpState, bool) {
+	return it.kpRunWith(start, indent, avail, pageLast, kpOpts{anchor: -1, fit: it.prevFit, run: it.hyphRun})
+}
+
+func (it *lineIterator) kpRunWith(start linePos, indent, avail float64, pageLast int, o kpOpts) (*kpState, bool) {
 	// The line number class only matters for the first line (its
-	// indent) and up to the last line of the page.
+	// indent) and up to the last line of the page, unless the lines are
+	// counted.
 	lineCap := max(pageLast+1, 1)
+	if o.target > 0 {
+		lineCap = math.MaxInt32
+	}
 	limit, hasLimit := it.hyphenLimit()
 	runCap := 1
 	if hasLimit && limit > runCap {
@@ -230,7 +250,7 @@ func (it *lineIterator) kpRun(start linePos, indent, avail float64, pageLast int
 	}
 	states := map[kpKey]*kpState{}
 	h := &kpHeap{}
-	first := &kpState{key: kpKey{pos: encodePos(start), fit: it.prevFit, run: min(it.hyphRun, runCap)}}
+	first := &kpState{key: kpKey{pos: encodePos(start), fit: o.fit, run: min(o.run, runCap)}}
 	states[first.key] = first
 	heap.Push(h, first)
 	var best *kpState
@@ -248,7 +268,7 @@ func (it *lineIterator) kpRun(start linePos, indent, avail float64, pageLast int
 			ind, lineAvail = indent, avail-indent
 		}
 		cands, end, last := it.measureEnd(pos, ind, avail+it.shrinkRoom(avail))
-		if last {
+		if last && o.anchor < 0 && (o.target == 0 || s.key.line+1 == o.target) {
 			// The rest fits on this line: the last line only costs when
 			// it is very short, or after a hyphenated line.
 			d := 0.0
@@ -297,6 +317,23 @@ func (it *lineIterator) kpRun(start linePos, indent, avail float64, pageLast int
 			if score >= bestScore {
 				continue
 			}
+			if o.anchor >= 0 {
+				if key.pos > o.anchor {
+					continue
+				}
+				if key.pos == o.anchor {
+					if o.target == 0 || key.line == o.target {
+						bestScore = score
+						best = &kpState{key: key, score: score, prev: s, cand: c}
+					}
+					continue
+				}
+			}
+			if o.target > 0 && key.line >= o.target+min(o.anchor, 0)+1 {
+				// (Too many lines: target lines end at the anchor,
+				// target-1 lines precede the last one.)
+				continue
+			}
 			if old, ok := states[key]; ok {
 				if score >= old.score {
 					continue
@@ -320,4 +357,170 @@ func (it *lineIterator) hyphenLimit() (int, bool) {
 		return int(v), true
 	}
 	return 0, false
+}
+
+// Pages (TeX's \looseness, \widowpenalty, \clubpenalty and
+// \brokenpenalty, applied automatically).
+//
+// When the page ends inside a paragraph broken by the program, the lines
+// from the first one on the page are broken again, if that avoids a
+// widow (fewer lines than widows on the next page) or an orphan, or a
+// hyphen at the end of the page: the paragraph is set one line shorter
+// so that it ends on the page, or one line longer so that enough lines
+// go to the next page (as \looseness=-1 or 1 would), or with the same
+// number of lines but no hyphen on the last line of the page. Only lines
+// within the tolerance (800) are taken, and the lines are laid out again.
+
+// pageStart records the start of the first planned line on the page.
+type pageStart struct {
+	set      bool
+	pos      linePos
+	indent   float64
+	avail    float64
+	fit, run int
+	lines    int // lines laid out before it
+}
+
+// refitPage breaks the lines from the first planned line on the page
+// again when fit lines of the paragraph fit on the page (counted from
+// the first line laid out by the iterator); it reports whether the
+// lines must be laid out again, with the new plan.
+func (it *lineIterator) refitPage(fit, widows, orphans int) bool {
+	ps := it.page
+	p := it.plan
+	if !ps.set || p == nil || it.kpFailed || p.avail != ps.avail {
+		return false
+	}
+	l0, ok := p.lines[encodePos(ps.pos)]
+	if !ok || l0.index == 0 && p.indent0 != ps.indent || l0.index > 0 && ps.indent != 0 {
+		return false
+	}
+	fit -= ps.lines
+	if fit <= 0 {
+		return false
+	}
+	// The planned lines from the start of the page.
+	var chain []linePos
+	pos := ps.pos
+	for {
+		l, ok := p.lines[encodePos(pos)]
+		if !ok {
+			break
+		}
+		chain = append(chain, pos)
+		pos = it.skipSpacesAt(l.cand.pos)
+	}
+	n := len(chain)
+	if n <= fit {
+		return false
+	}
+	paragraphEnd := pos.item >= len(it.fl.items) || it.restIsEmpty(pos)
+	rest := n - fit
+	type try struct {
+		target, anchor int
+		hyphen         bool // only against a hyphen at the end of the page
+	}
+	var tries []try
+	if paragraphEnd && (rest < widows || fit < orphans) {
+		if rest == 1 {
+			// One line shorter: the paragraph ends on this page.
+			tries = append(tries, try{target: fit, anchor: -1})
+		}
+		if rest < widows && widows-rest == 1 && fit >= orphans {
+			// One line longer: enough lines for the next page.
+			tries = append(tries, try{target: n + 1, anchor: -1})
+		}
+	}
+	if len(tries) == 0 {
+		if !p.lines[encodePos(chain[fit-1])].cand.hyphen {
+			return false
+		}
+		// The same number of lines up to a few lines after the page,
+		// without a hyphen at its end.
+		k := min(fit+8, n)
+		anchor := -1
+		if k < n {
+			anchor = encodePos(chain[k])
+		} else if !paragraphEnd {
+			return false
+		}
+		tries = append(tries, try{target: k, anchor: anchor, hyphen: true})
+		// Or one line more or less, as long as the lines after the
+		// page are not too few.
+		for _, d := range []int{1, -1} {
+			if anchor >= 0 && k+d > fit || anchor < 0 && (n+d-fit >= widows || n+d == fit) {
+				tries = append(tries, try{target: k + d, anchor: anchor, hyphen: true})
+			}
+		}
+	}
+
+	for _, t := range tries {
+		np := it.planSegment(p, ps, fit-1, t.target, t.anchor)
+		if np == nil {
+			continue
+		}
+		if t.hyphen {
+			// Keep the lines if no others are as good without a hyphen.
+			pos := ps.pos
+			for i := 0; i < fit-1; i++ {
+				pos = it.skipSpacesAt(np.lines[encodePos(pos)].cand.pos)
+			}
+			if np.lines[encodePos(pos)].cand.hyphen {
+				continue
+			}
+		}
+		it.plan = np
+		it.c.kpPlans[it.kpCacheKey()] = np
+		return true
+	}
+	return false
+}
+
+// planSegment plans the lines from the start of the page (ps) with
+// target lines up to anchor (or the end of the paragraph), the page
+// ending after line pageLast, and returns the plan with the lines of p
+// after the anchor, or nil.
+func (it *lineIterator) planSegment(p *kpPlan, ps pageStart, pageLast, target, anchor int) *kpPlan {
+	defer func() { it.tolerance = 0 }()
+	for _, tol := range []float64{texTolerance, prettyTolerance} {
+		it.tolerance = tol
+		final, ok := it.kpRunWith(ps.pos, ps.indent, ps.avail, pageLast, kpOpts{target: target, anchor: anchor, fit: ps.fit, run: ps.run})
+		if !ok {
+			return nil
+		}
+		if final == nil || final.score >= hyphenatedLastLine {
+			continue
+		}
+		// (The page break is known: the lines need not be checked
+		// against the end of the page.)
+		np := &kpPlan{avail: ps.avail, indent0: ps.indent, pageLast: -1, end: p.end, lines: map[int]kpLine{}}
+		var seg []*kpState
+		for s := final; s.prev != nil; s = s.prev {
+			seg = append(seg, s)
+		}
+		pos := ps.pos
+		idx := 0
+		for i := len(seg) - 1; i >= 0; i-- {
+			np.lines[encodePos(pos)] = kpLine{seg[i].cand, idx}
+			idx++
+			pos = it.skipSpacesAt(seg[i].cand.pos)
+		}
+		if anchor < 0 {
+			np.end = final.key.pos
+			return np
+		}
+		// The lines after the anchor, as planned before.
+		pos = decodePos(anchor)
+		for {
+			l, ok := p.lines[encodePos(pos)]
+			if !ok {
+				break
+			}
+			np.lines[encodePos(pos)] = kpLine{l.cand, idx}
+			idx++
+			pos = it.skipSpacesAt(l.cand.pos)
+		}
+		return np
+	}
+	return nil
 }

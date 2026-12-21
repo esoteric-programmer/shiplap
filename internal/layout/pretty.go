@@ -61,6 +61,16 @@ func (it *lineIterator) chooseBreak(start linePos, x0, indent, avail, y float64,
 		}
 	}
 	end, forced, waiting, newFloat := it.breakLine(start, x0+indent, maxX, y, placed)
+	if style == "pretty" && !forced && !newFloat && len(waiting) == 0 && !it.noPlan && it.plan != nil {
+		// The plan may break a line that could end the paragraph (a
+		// paragraph made a line longer, see refitPage).
+		if l, ok := it.plan.lines[encodePos(start)]; ok && l.cand.pos.less(end) {
+			if c, ok := it.planned(start, indent, avail, y); ok {
+				it.track(c.pos, false, []breakCand{c}, avail-indent)
+				return c.pos, false, waiting, false
+			}
+		}
+	}
 	if style != "pretty" || forced || newFloat || len(waiting) > 0 || end.item >= len(it.fl.items) || it.restIsEmpty(end) {
 		it.track(end, forced, nil)
 		return end, forced, waiting, newFloat

@@ -459,3 +459,51 @@ func TestMarginProtrusion(t *testing.T) {
 		}
 	}
 }
+
+func TestPrettyPageBreaks(t *testing.T) {
+	// Paragraphs broken over pages are set a line shorter or longer
+	// rather than leaving a widow (and a gap at the bottom of the page),
+	// and pages do not end with a hyphen.
+	words := strings.Fields("Der Bericht zeigt, dass die Auflage im vergangenen Geschäftsjahr erheblich gestiegen ist und die Kaufleute die Berechnungen sorgfältig geprüft haben, weil es wichtig war")
+	docs, gaps, hyphens := 0, 0, 0
+	for n := 60; n < 400; n += 7 {
+		var sb strings.Builder
+		for i := 0; i < n; i++ {
+			sb.WriteString(words[(i*7)%len(words)] + " ")
+		}
+		src := `<style>@page{size:100mm 60mm;margin:5mm}body{margin:0}p{margin:0;font:10pt/14pt "DejaVu Serif";text-align:justify;hyphens:auto;text-wrap-style:pretty}</style><p lang=de>` + sb.String() + `</p>`
+		doc, _ := render(t, src, nil)
+		pages := doc.lpages()
+		if len(pages) < 2 {
+			continue
+		}
+		docs++
+		capacity := 0
+		for i, p := range pages {
+			k := 0
+			var last *layout.Box
+			p.Box.Descendants(func(b *layout.Box) {
+				if b.Kind == layout.KLine {
+					k++
+					last = b
+				}
+			})
+			capacity = max(capacity, k)
+			if i == len(pages)-1 {
+				break
+			}
+			if k < capacity {
+				gaps++
+			}
+			last.Descendants(func(b *layout.Box) {
+				if b.Kind == layout.KText && b.Hyphen != "" {
+					hyphens++
+				}
+			})
+		}
+	}
+	t.Logf("%d documents: %d pages with a gap, %d ending with a hyphen", docs, gaps, hyphens)
+	if gaps > docs/8 || hyphens > docs/10 {
+		t.Errorf("%d documents: %d pages with a gap, %d ending with a hyphen", docs, gaps, hyphens)
+	}
+}

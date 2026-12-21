@@ -832,6 +832,7 @@ func (c *Context) lineboxLayout(box *Box, cbi cbInfo, index int, child *Box, new
 	}
 	it := c.newLineIterator(child, box, cbi, posY, bottomSpace, skip, abs, fixed)
 	lineStart := len(*newChildren)
+	posY0, skip0, refitted := posY, skip, false
 	orphans := int(box.Style.Num(css.POrphans))
 	widows := int(box.Style.Num(css.PWidows))
 	stop := false
@@ -891,6 +892,22 @@ func (c *Context) lineboxLayout(box *Box, cbi cbInfo, index int, child *Box, new
 			return needed
 		}
 		overflow := (linesSoFar > 0 || !pageIsEmpty) && c.overflowsPage(bottomSpace, newY+offsetY)
+		if overflow && !refitted && !c.fn.enabled && it.refitPage(linesSoFar, widows, orphans) {
+			// Lines broken again for the page (knuth.go): lay them out
+			// again.
+			refitted = true
+			laid := append(append([]*Box{}, (*newChildren)[lineStart:]...), line)
+			c.removePlaceholders(laid, abs, fixed)
+			for range (*newChildren)[lineStart:] {
+				for _, n := range c.lineLimits {
+					*n++
+				}
+			}
+			*newChildren = (*newChildren)[:lineStart]
+			posY, skip = posY0, skip0
+			it = c.newLineIterator(child, box, cbi, posY, bottomSpace, skip, abs, fixed)
+			continue
+		}
 		if overflow {
 			needed := countNext(widows - 1)
 			// If the line could not be broken before but can be now,
