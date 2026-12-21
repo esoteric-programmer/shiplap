@@ -23,7 +23,47 @@ project.
   WeasyPrint's implementation, and the default user-agent stylesheet is
   WeasyPrint's own. Output is validated by rendering a corpus of
   documents with both engines and comparing word positions and pixels.
+* **TeX-quality typesetting.** Paragraphs broken as a whole like TeX,
+  weighted hyphenation, font expansion, ligatures kept off morpheme
+  boundaries, and optical margin alignment, see below.
 * **Fast.** A 79-page book renders in about 0.3 s.
+
+## Typesetting
+
+Shiplap sets text with some of the typography of TeX and LaTeX's
+microtype. Part of it is standard CSS that Shiplap implements in TeX's
+way, part of it are `-shiplap-*` extensions. For the best results:
+
+```html
+<html lang="de">  <!-- or "en": hyphenation and ligatures follow the language -->
+```
+
+```css
+p {
+  text-align: justify;
+  hyphens: auto;
+  text-wrap-style: pretty;           /* break paragraphs as a whole */
+  -shiplap-margin-protrusion: auto;  /* optical margin alignment */
+  -shiplap-last-line-fit: auto;      /* last line spaced like the others */
+}
+```
+
+| Feature | Like | Enabled |
+| --- | --- | --- |
+| Paragraphs broken as a whole (Knuth and Plass), avoiding loose lines, stacked hyphens, short last lines | TeX's line breaking | `text-wrap-style: pretty` |
+| No widows, orphans or hyphens at page ends: paragraphs set a line shorter or longer instead of leaving a gap | `\looseness`, `\brokenpenalty` | `text-wrap-style: pretty` |
+| Hyphens preferred at the joints of German compounds ("Mineral-wasser") | autotype's weighted hyphenation | `text-wrap-style: pretty`, `lang="de"` |
+| Glyphs expanded or compressed by up to 2% in justified lines, for even word spacing | pdfTeX font expansion (microtype) | by default in justified text; off with `text-justify: inter-word` or `--no-font-expansion` |
+| Italic correction before upright text: "(*leaf*)" | LaTeX's automatic `\/` | by default in justified text, with font expansion |
+| No ligatures across morpheme boundaries: "Auflage", "Kaufleute", "shelfful" | selnolig, autotype | by default with `lang="de"` or `lang="en"` |
+| Hyphens, punctuation and quotes protruding into the margins | pdfTeX character protrusion (microtype) | `-shiplap-margin-protrusion: auto` |
+| Last line of justified paragraphs spaced like the line before | e-TeX's `\lastlinefit` | `-shiplap-last-line-fit: auto` |
+
+The `-shiplap-*` properties are inherited and `none` by default, as they
+change what CSS specifies; the other features apply where CSS leaves the
+choice to the renderer, and are turned off as listed (see
+[Differences from WeasyPrint and limitations](#differences-from-weasyprint-and-limitations)
+for the details).
 
 ## Install
 
