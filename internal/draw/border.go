@@ -3,8 +3,8 @@ package draw
 import (
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 func rgbToHSV(c css.Color) (float64, float64, float64) {

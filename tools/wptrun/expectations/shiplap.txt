@@ -1,4 +1,4 @@
-# web-platform-tests 53fe64f3 reftests, engine weasyprint-go, 2026-12-09
+# web-platform-tests 53fe64f3 reftests, engine shiplap, 2026-12-09
 # test	status
 css/CSS2/abspos/abspos-containing-block-initial-001.xht	SKIP
 css/CSS2/abspos/abspos-containing-block-initial-004a.xht	FAIL

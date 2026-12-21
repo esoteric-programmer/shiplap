@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/html"
 )
 
 type ruleEntry struct {

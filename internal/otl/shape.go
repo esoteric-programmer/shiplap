@@ -10,9 +10,9 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/unorm"
+	"github.com/esoteric-programmer/shiplap/internal/bidi"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/unorm"
 )
 
 // Feature is an OpenType feature setting.

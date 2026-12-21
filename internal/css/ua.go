@@ -8,7 +8,7 @@ import _ "embed"
 //go:embed ua/html5_ua.css
 var uaCSS string
 
-//go:embed ua/weasyprint_go.css
+//go:embed ua/shiplap.css
 var uaExtraCSS string
 
 //go:embed ua/html5_ph.css

@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"math"
@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
 // lineWidths returns, per paragraph, the widths of its lines and the
@@ -424,7 +424,7 @@ func TestFontExpansion(t *testing.T) {
 func TestMarginProtrusion(t *testing.T) {
 	txt := `„Typography is the art and technique of arranging type, to make written language legible, readable and appealing.” `
 	for _, prot := range []string{"none", "auto"} {
-		src := `<style>p{font:10pt "DejaVu Serif";width:60mm;text-align:justify;hyphens:auto;-weasyprint-go-margin-protrusion:` + prot + `}</style><p lang=en>` + strings.Repeat(txt, 3) + `</p>`
+		src := `<style>p{font:10pt "DejaVu Serif";width:60mm;text-align:justify;hyphens:auto;-shiplap-margin-protrusion:` + prot + `}</style><p lang=en>` + strings.Repeat(txt, 3) + `</p>`
 		doc, _ := render(t, src, nil)
 		var left, right []float64
 		var x0, x1 float64
@@ -551,8 +551,8 @@ func TestLastLineFit(t *testing.T) {
 	for _, c := range []struct {
 		style string
 		fit   bool
-	}{{"", false}, {"-weasyprint-go-last-line-fit:auto", true}, {"-weasyprint-go-last-line-fit:auto;text-justify:inter-word", true},
-		{"-weasyprint-go-last-line-fit:auto;text-justify:none", false}} {
+	}{{"", false}, {"-shiplap-last-line-fit:auto", true}, {"-shiplap-last-line-fit:auto;text-justify:inter-word", true},
+		{"-shiplap-last-line-fit:auto;text-justify:none", false}} {
 		doc, _ := render(t, strings.Replace(src, "justify}", "justify;"+c.style+"}", 1), nil)
 		var lines []*layout.Box
 		for _, p := range doc.lpages() {

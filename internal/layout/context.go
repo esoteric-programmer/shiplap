@@ -3,10 +3,10 @@ package layout
 import (
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/hyphen"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/hyphen"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
 // Skip is a skip stack: where to resume layout. Keys are child indices

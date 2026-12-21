@@ -7,9 +7,9 @@ import (
 	"image/jpeg"
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // The filter property. PDF has no filters, so they are applied while

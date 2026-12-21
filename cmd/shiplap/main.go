@@ -1,4 +1,4 @@
-// Command weasyprint converts HTML documents to PDF.
+// Command shiplap converts HTML documents to PDF.
 package main
 
 import (
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	weasyprint "github.com/esoteric-programmer/weasyprint-go"
+	"github.com/esoteric-programmer/shiplap"
 )
 
 type multiFlag []string
@@ -60,10 +60,10 @@ func (c *cli) multi(short, long, usage string) *multiFlag {
 }
 
 func main() {
-	c := &cli{fs: flag.NewFlagSet("weasyprint", flag.ExitOnError), valued: map[string]bool{}}
+	c := &cli{fs: flag.NewFlagSet("shiplap", flag.ExitOnError), valued: map[string]bool{}}
 	fs := c.fs
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: weasyprint [options] <input> <output>\n\n")
+		fmt.Fprintf(os.Stderr, "Usage: shiplap [options] <input> <output>\n\n")
 		fmt.Fprintf(os.Stderr, "Render HTML (file path, URL or \"-\" for stdin) to PDF (path or \"-\" for stdout).\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
@@ -74,7 +74,7 @@ func main() {
 	attachments := c.multi("a", "attachment", "URL or path of a file to attach to the PDF (may be repeated)")
 	relationships := c.multi("", "attachment-relationship", "relationship of the attachment with the same position\n(Source, Data, Alternative, Supplement, Unspecified...; may be repeated)")
 	pdfIdentifier := c.str("", "pdf-identifier", "", "PDF file identifier")
-	pdfVariant := c.str("", "pdf-variant", "", "PDF variant to generate: "+strings.Join(weasyprint.PDFVariants(), ", "))
+	pdfVariant := c.str("", "pdf-variant", "", "PDF variant to generate: "+strings.Join(shiplap.PDFVariants(), ", "))
 	pdfVersion := c.str("", "pdf-version", "", "PDF version number")
 	pdfForms := c.boolean("", "pdf-forms", "include PDF forms")
 	pdfTags := c.boolean("", "pdf-tags", "tag PDF for accessibility")
@@ -134,14 +134,14 @@ func main() {
 	}
 	_ = fs.Parse(flags) // ExitOnError: errors exit
 	if *version {
-		fmt.Println("WeasyPrint-Go version", weasyprint.Version)
+		fmt.Println("Shiplap version", shiplap.Version)
 		return
 	}
 	if *info {
 		fmt.Println("System:", runtime.GOOS, runtime.GOARCH)
 		fmt.Println("Go version:", runtime.Version())
-		fmt.Println("WeasyPrint-Go version:", weasyprint.Version)
-		fmt.Println("PDF variants:", strings.Join(weasyprint.PDFVariants(), ", "))
+		fmt.Println("Shiplap version:", shiplap.Version)
+		fmt.Println("PDF variants:", strings.Join(shiplap.PDFVariants(), ", "))
 		return
 	}
 	positional = append(positional, fs.Args()...)
@@ -150,7 +150,7 @@ func main() {
 		os.Exit(2)
 	}
 	input, output := positional[0], positional[1]
-	if prof := os.Getenv("WEASYPRINT_GO_CPUPROFILE"); prof != "" {
+	if prof := os.Getenv("SHIPLAP_CPUPROFILE"); prof != "" {
 		if f, err := os.Create(prof); err == nil {
 			if err := pprof.StartCPUProfile(f); err == nil {
 				defer pprof.StopCPUProfile()
@@ -158,13 +158,13 @@ func main() {
 		}
 	}
 	fail := func(code int, err any) {
-		fmt.Fprintln(os.Stderr, "weasyprint:", err)
+		fmt.Fprintln(os.Stderr, "shiplap:", err)
 		pprof.StopCPUProfile()
 		os.Exit(code)
 	}
 
 	// URL fetcher.
-	fo := weasyprint.FetcherOptions{NoHTTPRedirects: *noRedirects, FailOnHTTPErrors: *failHTTP, CacheDir: *cache}
+	fo := shiplap.FetcherOptions{NoHTTPRedirects: *noRedirects, FailOnHTTPErrors: *failHTTP, CacheDir: *cache}
 	if *timeout != "" {
 		var secs float64
 		if _, err := fmt.Sscan(*timeout, &secs); err != nil {
@@ -179,15 +179,15 @@ func main() {
 			}
 		}
 	}
-	fetcher, httpErr := weasyprint.NewResourceFetcher(fo)
+	fetcher, httpErr := shiplap.NewResourceFetcher(fo)
 
-	var doc *weasyprint.HTML
+	var doc *shiplap.HTML
 	var err error
 	switch {
 	case input == "-":
-		doc, err = weasyprint.HTMLFromReader(os.Stdin, *encoding, *baseURL)
+		doc, err = shiplap.HTMLFromReader(os.Stdin, *encoding, *baseURL)
 	case strings.Contains(input, "://"):
-		doc, err = weasyprint.HTMLFromURLWithFetcher(input, fetcher)
+		doc, err = shiplap.HTMLFromURLWithFetcher(input, fetcher)
 	default:
 		var data []byte
 		data, err = os.ReadFile(input)
@@ -196,7 +196,7 @@ func main() {
 			if base == "" {
 				base = input
 			}
-			doc = weasyprint.HTMLFromBytes(data, *encoding, base)
+			doc = shiplap.HTMLFromBytes(data, *encoding, base)
 		}
 	}
 	if err != nil {
@@ -204,14 +204,14 @@ func main() {
 	}
 	doc.MediaType = *media
 	doc.ResourceFetcher = fetcher
-	opts := &weasyprint.Options{PresentationalHints: *hints, Uncompressed: *uncompressed, NoFontSynthesis: *noSynthesis,
+	opts := &shiplap.Options{PresentationalHints: *hints, Uncompressed: *uncompressed, NoFontSynthesis: *noSynthesis,
 		BreakAllLastResort: *breakAllLastResort, NoFontExpansion: *noExpansion}
 	for _, s := range *stylesheets {
-		var sheet *weasyprint.CSS
+		var sheet *shiplap.CSS
 		if strings.Contains(s, "://") {
-			sheet, err = weasyprint.CSSFromURLWithFetcher(s, fetcher)
+			sheet, err = shiplap.CSSFromURLWithFetcher(s, fetcher)
 		} else {
-			sheet, err = weasyprint.CSSFromFile(s)
+			sheet, err = shiplap.CSSFromFile(s)
 		}
 		if err != nil {
 			fail(1, err)
@@ -219,38 +219,38 @@ func main() {
 		opts.Stylesheets = append(opts.Stylesheets, sheet)
 	}
 	if *pageSize != "" {
-		if _, err := weasyprint.PageSize(*pageSize); err != nil {
+		if _, err := shiplap.PageSize(*pageSize); err != nil {
 			fail(2, err)
 		}
 		// Like a user stylesheet setting the size of all pages.
 		opts.Stylesheets = append(opts.Stylesheets,
-			weasyprint.CSSFromString("@page { size: "+*pageSize+" !important }", ""))
+			shiplap.CSSFromString("@page { size: "+*pageSize+" !important }", ""))
 	}
 	switch strings.ToLower(*hyphenation) {
 	case "tex":
 	case "pyphen":
-		opts.Hyphenation = weasyprint.HyphenationPyphen
+		opts.Hyphenation = shiplap.HyphenationPyphen
 	default:
 		fail(2, fmt.Sprintf("invalid --hyphenation %q (choose from tex, pyphen)", *hyphenation))
 	}
 	// Each file is a layer of its own, in the order given (patterns, then
 	// exceptions); --hyphenation-replace and --hyphenation-min go to the
 	// first layer of the language.
-	rule := func(lang string) *weasyprint.HyphenationRules {
+	rule := func(lang string) *shiplap.HyphenationRules {
 		for i := range opts.HyphenationRules {
 			if strings.EqualFold(opts.HyphenationRules[i].Lang, lang) {
 				return &opts.HyphenationRules[i]
 			}
 		}
-		opts.HyphenationRules = append(opts.HyphenationRules, weasyprint.HyphenationRules{Lang: lang})
+		opts.HyphenationRules = append(opts.HyphenationRules, shiplap.HyphenationRules{Lang: lang})
 		return &opts.HyphenationRules[len(opts.HyphenationRules)-1]
 	}
-	layer := func(lang string) *weasyprint.HyphenationRules {
+	layer := func(lang string) *shiplap.HyphenationRules {
 		first := rule(lang)
 		if first.PatternsFile == "" && first.ExceptionsFile == "" {
 			return first
 		}
-		opts.HyphenationRules = append(opts.HyphenationRules, weasyprint.HyphenationRules{Lang: lang})
+		opts.HyphenationRules = append(opts.HyphenationRules, shiplap.HyphenationRules{Lang: lang})
 		return &opts.HyphenationRules[len(opts.HyphenationRules)-1]
 	}
 	langValue := func(flag, v string) (string, string) {
@@ -302,7 +302,7 @@ func main() {
 		}
 	}
 	for i, a := range *attachments {
-		att := weasyprint.Attachment{URL: a}
+		att := shiplap.Attachment{URL: a}
 		if i < len(*relationships) {
 			att.Relationship = (*relationships)[i]
 		}
@@ -310,11 +310,11 @@ func main() {
 	}
 	if po.Variant != "" {
 		known := false
-		for _, v := range weasyprint.PDFVariants() {
+		for _, v := range shiplap.PDFVariants() {
 			known = known || v == strings.ToLower(po.Variant)
 		}
 		if !known {
-			fail(2, fmt.Sprintf("invalid --pdf-variant %q (choose from %s)", po.Variant, strings.Join(weasyprint.PDFVariants(), ", ")))
+			fail(2, fmt.Sprintf("invalid --pdf-variant %q (choose from %s)", po.Variant, strings.Join(shiplap.PDFVariants(), ", ")))
 		}
 	}
 	switch {

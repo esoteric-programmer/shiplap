@@ -7,10 +7,10 @@ import (
 	"math"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
-	"github.com/esoteric-programmer/weasyprint-go/internal/ps"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/ps"
 )
 
 // EPS images are run by the PostScript interpreter and drawn as a form

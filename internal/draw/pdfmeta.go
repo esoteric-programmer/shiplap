@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // Variant describes a PDF variant (PDF/A, PDF/UA, PDF/X), like the
@@ -255,7 +255,7 @@ func (r *Renderer) producer() string {
 	if r.opts.Producer != "" {
 		return r.opts.Producer
 	}
-	return "WeasyPrint-Go"
+	return "Shiplap"
 }
 
 // pdfNow returns the current date in PDF and W3C formats.

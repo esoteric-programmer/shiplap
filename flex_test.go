@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"bytes"
@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // placed is a box with an id, found on a page.

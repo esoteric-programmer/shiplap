@@ -1421,10 +1421,10 @@ var (
 	PTextJustify     = def("text-justify", true, Keyword("auto"), kw("auto", "none", "inter-word", "inter-character", "distribute"))
 	// PMarginProtrusion is an extension: optical margin alignment
 	// (microtype's protrusion), off by default.
-	PMarginProtrusion = def("-weasyprint-go-margin-protrusion", true, Keyword("none"), kw("none", "auto"))
+	PMarginProtrusion = def("-shiplap-margin-protrusion", true, Keyword("none"), kw("none", "auto"))
 	// PLastLineFit is an extension: e-TeX's \lastlinefit for the last
 	// line of justified paragraphs, off by default.
-	PLastLineFit          = def("-weasyprint-go-last-line-fit", true, Keyword("none"), kw("none", "auto"))
+	PLastLineFit          = def("-shiplap-last-line-fit", true, Keyword("none"), kw("none", "auto"))
 	PObjectPosition       = def("object-position", false, Position{"left", Percent(50), "top", Percent(50)}, parseSinglePosition)
 	PImageRendering       = def("image-rendering", true, Keyword("auto"), kw("auto", "crisp-edges", "pixelated", "smooth", "high-quality"))
 	PClip                 = def("clip", false, Keyword("auto"), parseClip)

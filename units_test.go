@@ -1,10 +1,10 @@
-package weasyprint
+package shiplap
 
 import (
 	"math"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // blockWidths returns the widths of the div boxes in document order.

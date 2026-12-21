@@ -10,10 +10,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 func (cv *canvas) imageFor(url string) *images.Image {

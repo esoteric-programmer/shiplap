@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // Attachment is a file embedded in the PDF.

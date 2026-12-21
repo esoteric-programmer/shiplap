@@ -25,7 +25,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/unorm"
+	"github.com/esoteric-programmer/shiplap/internal/unorm"
 )
 
 //go:embed dictionaries/*.dic.gz tex/*.txt.gz

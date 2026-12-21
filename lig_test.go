@@ -1,11 +1,11 @@
-package weasyprint
+package shiplap
 
 import (
 	"math"
 	"strconv"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 func textBoxes(doc *Document) []*layout.Box {
@@ -65,7 +65,7 @@ func TestSplitLigatureBoundaries(t *testing.T) {
 	for _, lang := range []string{"de", "en"} {
 		for w := 30; w <= 160; w += 3 {
 			for _, align := range []string{"left", "justify"} {
-				src := `<style>p{font:16px "DejaVu Serif";margin:0;hyphens:auto;width:` + strconv.Itoa(w) + `mm;text-align:` + align + `;-weasyprint-go-margin-protrusion:none}</style><p lang=` + lang + `>` + text + text + `</p>`
+				src := `<style>p{font:16px "DejaVu Serif";margin:0;hyphens:auto;width:` + strconv.Itoa(w) + `mm;text-align:` + align + `;-shiplap-margin-protrusion:none}</style><p lang=` + lang + `>` + text + text + `</p>`
 				doc, _ := render(t, src, nil)
 				for _, p := range doc.lpages() {
 					p.Box.Descendants(func(l *layout.Box) {

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"io"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/images"
 )
 
 // newCCITT decodes CCITTFaxDecode data (read whole).

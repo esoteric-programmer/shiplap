@@ -3,7 +3,7 @@ package layout
 import (
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/css"
 )
 
 // Font expansion (pdfTeX's \pdfadjustspacing, as microtype's default).
@@ -85,7 +85,7 @@ func (it *lineIterator) expandLine(line *Box, extra float64, n int) float64 {
 // nearly full) is justified. extra is the room left on the line. It
 // reports whether the line was changed.
 //
-// This is an extension, enabled by "-weasyprint-go-last-line-fit: auto":
+// This is an extension, enabled by "-shiplap-last-line-fit: auto":
 // CSS sets the last line with its normal word spacing (it is not
 // justified with text-align-last: start).
 func (it *lineIterator) fitLastLine(line *Box, extra float64, align string) bool {

@@ -5,10 +5,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/hyphen"
-	"github.com/esoteric-programmer/weasyprint-go/internal/otl"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/hyphen"
+	"github.com/esoteric-programmer/shiplap/internal/otl"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
 // ---------------------------------------------------------------- text spec

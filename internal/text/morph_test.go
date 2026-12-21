@@ -3,7 +3,7 @@ package text
 import (
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
 )
 
 // ligatures returns the glyphs of a shaped text that stand for several

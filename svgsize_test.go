@@ -1,11 +1,11 @@
-package weasyprint
+package shiplap
 
 import (
 	"net/url"
 	"strings"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 func svgURI(attrs string) string {

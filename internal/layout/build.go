@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
 // Builder builds the box tree.

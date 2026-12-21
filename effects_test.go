@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // rasterize renders a one-page document at one pixel per CSS px.

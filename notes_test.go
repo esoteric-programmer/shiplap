@@ -1,9 +1,9 @@
-package weasyprint
+package shiplap
 
 import (
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // Notes are shown by the note area of the page of their call, which

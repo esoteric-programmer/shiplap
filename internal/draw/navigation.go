@@ -1,6 +1,6 @@
 package draw
 
-import "github.com/esoteric-programmer/weasyprint-go/internal/layout"
+import "github.com/esoteric-programmer/shiplap/internal/layout"
 
 // NavLink is a link of a page, in CSS pixels.
 type NavLink struct {

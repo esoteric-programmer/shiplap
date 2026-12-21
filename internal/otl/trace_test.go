@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
 )
 
 // TestTrace shapes $OTL_TRACE_TEXT with $OTL_TRACE_FONT in script

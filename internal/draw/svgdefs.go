@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // SVG paint servers and effects referenced by URL: patterns, masks,

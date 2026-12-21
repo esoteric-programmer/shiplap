@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"io"

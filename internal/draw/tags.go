@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // Tagged PDF, ported from WeasyPrint's pdf/tags.py: text and images are

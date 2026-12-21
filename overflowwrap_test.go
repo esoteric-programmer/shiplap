@@ -1,9 +1,9 @@
-package weasyprint
+package shiplap
 
 import (
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // An unbreakable line (here only "-", which UAX #14 never breaks before)

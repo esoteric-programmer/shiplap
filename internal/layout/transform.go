@@ -4,9 +4,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
-	"github.com/esoteric-programmer/weasyprint-go/internal/unorm"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/unorm"
 )
 
 // langCode returns the primary language subtag of the style's lang, in

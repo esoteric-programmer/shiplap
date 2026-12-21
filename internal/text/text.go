@@ -4,15 +4,15 @@ package text
 
 import (
 	"fmt"
-	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
+	"github.com/esoteric-programmer/shiplap/internal/bidi"
 	"math"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/otl"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/otl"
 )
 
 // Spec describes the font and spacing used to shape text.

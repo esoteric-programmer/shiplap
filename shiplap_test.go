@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 func render(t *testing.T, src string, opts *Options) (*Document, []byte) {

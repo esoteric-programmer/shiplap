@@ -387,7 +387,7 @@ func New(opts Options) *Interp {
 		name := e
 		in.errordict.PutS(e, opObj(name, func(in *Interp) { panic(psError{name, ""}) }))
 	}
-	in.statusdict.PutS("product", String([]byte("weasyprint-go")))
+	in.statusdict.PutS("product", String([]byte("shiplap")))
 	in.statusdict.PutS("processcolors", Int(4))
 	in.dstack = []*Dict{in.systemdict, in.globaldict, in.userdict}
 	in.gs = newGState()

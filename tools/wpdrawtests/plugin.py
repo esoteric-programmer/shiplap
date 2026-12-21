@@ -1,14 +1,14 @@
 """Pytest plugin running WeasyPrint's drawing tests (tests/draw) with
-Poppler instead of Ghostscript, and with WeasyPrint-Go when WPGO_BIN is set.
+Poppler instead of Ghostscript, and with Shiplap when SHIPLAP_BIN is set.
 
 From WeasyPrint's source tree (tests need its resources):
 
     PYTHONPATH=/path/to/tools/wpdrawtests pytest -p plugin tests/draw
-    WPGO_BIN=/tmp/wpdraw PYTHONPATH=... pytest -p plugin tests/draw
+    SHIPLAP_BIN=/tmp/wpdraw PYTHONPATH=... pytest -p plugin tests/draw
 
-WPGO_BIN is the wpdrawtests command of this folder. With WPGO_COMPARE=1,
+SHIPLAP_BIN is the wpdrawtests command of this folder. With SHIPLAP_COMPARE=1,
 the pixels expected by tests are replaced by WeasyPrint's own rendering: a
-failure is then a difference between WeasyPrint and WeasyPrint-Go, whatever
+failure is then a difference between WeasyPrint and Shiplap, whatever
 the rasterizer's or the environment's quirks. Pages are rendered at
 96 dpi without antialiasing, sampling pixel centers like Ghostscript.
 """
@@ -83,9 +83,9 @@ def _poppler_write_png(document, target=None, resolution=96, antialiasing=1,
 
 def _go_html_to_pixels(html):
     from tests.testing_utils import resource_path
-    binary = os.environ['WPGO_BIN']
+    binary = os.environ['SHIPLAP_BIN']
     resources = resource_path('')
-    source = resources / f'_wpgo_{os.getpid()}_{next(_counter)}.html'
+    source = resources / f'_shiplap_{os.getpid()}_{next(_counter)}.html'
     source.write_text(html, encoding='utf-8')
     with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as pdf:
         pass
@@ -118,7 +118,7 @@ def _compare_assert_pixels(original_html_to_pixels):
 
 
 @pytest.fixture(autouse=True)
-def _wpgo_patches(monkeypatch):
+def _shiplap_patches(monkeypatch):
     from weasyprint.document import Document
     from weasyprint.logger import LOGGER
     monkeypatch.setattr(Document, 'write_png', _poppler_write_png)
@@ -129,10 +129,10 @@ def _wpgo_patches(monkeypatch):
         if 'HarfBuzz-Subset' not in str(message):
             warning(message, *args, **kwargs)
     monkeypatch.setattr(LOGGER, 'warning', filtered_warning)
-    if os.environ.get('WPGO_BIN'):
+    if os.environ.get('SHIPLAP_BIN'):
         from tests import draw
         original = draw.html_to_pixels
         monkeypatch.setattr(draw, 'html_to_pixels', _go_html_to_pixels)
-        if os.environ.get('WPGO_COMPARE'):
+        if os.environ.get('SHIPLAP_COMPARE'):
             monkeypatch.setattr(
                 draw, 'assert_pixels', _compare_assert_pixels(original))

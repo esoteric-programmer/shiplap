@@ -1,12 +1,12 @@
-package weasyprint
+package shiplap
 
 import (
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/html"
 )
 
 // htmlLength converts an HTML dimension attribute to CSS.

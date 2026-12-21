@@ -1,17 +1,17 @@
 package draw
 
 import (
-	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
+	"github.com/esoteric-programmer/shiplap/internal/bidi"
 	"math"
 	"sort"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
 type glyphRun struct {

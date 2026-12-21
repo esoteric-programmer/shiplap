@@ -1,10 +1,10 @@
-package weasyprint
+package shiplap
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 // texts returns the text of the text boxes, per paragraph.

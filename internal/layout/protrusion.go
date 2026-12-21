@@ -1,11 +1,11 @@
 package layout
 
 import (
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/css"
 )
 
 // Character protrusion (optical margin alignment), an extension enabled by
-// "-weasyprint-go-margin-protrusion: auto", like pdfTeX's \pdfprotrudechars
+// "-shiplap-margin-protrusion: auto", like pdfTeX's \pdfprotrudechars
 // as set up by microtype: the characters at the start and at the end of
 // each line go a little into the margins, by a fraction of their width
 // that depends on the character (punctuation, hyphens and quotes most,

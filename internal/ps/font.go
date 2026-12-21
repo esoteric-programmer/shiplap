@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
 )
 
 // SystemFont is a font of the system used for a font name that the

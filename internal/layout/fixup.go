@@ -3,7 +3,7 @@ package layout
 import (
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/css"
 )
 
 // fixup applies anonymous box generation rules to a freshly built box and

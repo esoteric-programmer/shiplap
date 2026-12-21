@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 type fontEntry struct {

@@ -3,9 +3,9 @@ package draw
 import (
 	"fmt"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // hasMask reports whether a box has a mask-image.

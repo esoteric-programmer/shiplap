@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
 )
 
 // TestPrefetch decodes all the test images in parallel (run with -race)

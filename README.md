@@ -1,8 +1,18 @@
-# WeasyPrint-Go
+# Shiplap
 
-A Go reimplementation of [WeasyPrint](https://weasyprint.org/): a visual
-rendering engine for HTML and CSS that turns web documents into
-print-quality PDF files.
+**S**tyled **H**TML **I**nto **P**DF, **L**ayout **A**nd **P**agination: a
+visual rendering engine for HTML and CSS that turns web documents into
+print-quality PDF files, written in pure Go.
+
+Shiplap started as a reimplementation of
+[WeasyPrint](https://weasyprint.org/) and stays compatible with it: the
+same command line options and library model, the same default style
+sheet, WeasyPrint's test suite and documents as references. It does not
+reproduce WeasyPrint's bugs (they are listed below), supports more of CSS,
+and sets text with some of TeX's typography: paragraphs broken as a
+whole, weighted hyphenation, font expansion, ligatures kept off
+morpheme boundaries. Shiplap is not affiliated with the WeasyPrint
+project.
 
 * **Pure Go, zero dependencies.** Only the standard library is used: HTML
   parsing, the CSS engine, OpenType font parsing and subsetting, text
@@ -18,17 +28,17 @@ print-quality PDF files.
 ## Install
 
 ```sh
-go install github.com/esoteric-programmer/weasyprint-go/cmd/weasyprint@latest
+go install github.com/esoteric-programmer/shiplap/cmd/shiplap@latest
 ```
 
 ## Command line
 
 ```sh
-weasyprint input.html output.pdf
-weasyprint https://example.com/ page.pdf
-weasyprint -s extra.css -p report.html report.pdf
-weasyprint --page-size "A5 landscape" flyer.html flyer.pdf
-cat doc.html | weasyprint -u ./assets/ - - > doc.pdf
+shiplap input.html output.pdf
+shiplap https://example.com/ page.pdf
+shiplap -s extra.css -p report.html report.pdf
+shiplap --page-size "A5 landscape" flyer.html flyer.pdf
+cat doc.html | shiplap -u ./assets/ - - > doc.pdf
 ```
 
 Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`, `--break-all-last-resort`,
@@ -78,15 +88,15 @@ Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`
 ## Library
 
 ```go
-import weasyprint "github.com/esoteric-programmer/weasyprint-go"
+import "github.com/esoteric-programmer/shiplap"
 
-doc, err := weasyprint.HTMLFromFile("invoice.html")
+doc, err := shiplap.HTMLFromFile("invoice.html")
 if err != nil {
 	log.Fatal(err)
 }
-err = doc.WritePDFFile("invoice.pdf", &weasyprint.Options{
-	Stylesheets: []*weasyprint.CSS{
-		weasyprint.CSSFromString(`@page { size: Letter; margin: 2cm }`, ""),
+err = doc.WritePDFFile("invoice.pdf", &shiplap.Options{
+	Stylesheets: []*shiplap.CSS{
+		shiplap.CSSFromString(`@page { size: Letter; margin: 2cm }`, ""),
 	},
 })
 ```
@@ -94,7 +104,7 @@ err = doc.WritePDFFile("invoice.pdf", &weasyprint.Options{
 Other entry points: `HTMLFromString(source, baseURL)`, `HTMLFromBytes`,
 `HTMLFromReader`, `HTMLFromURL`, `CSSFromFile`, `CSSFromURL`.
 `Options.DefaultPageSize` sets the size of pages whose size the document
-doesn't set (A4 otherwise); `weasyprint.PageSize("A5 landscape")` converts
+doesn't set (A4 otherwise); `shiplap.PageSize("A5 landscape")` converts
 a CSS page size for it. `Options.Hyphenation` selects the
 built-in hyphenation patterns (`HyphenationTeX`, the default, or
 `HyphenationPyphen`); `Options.HyphenationRules` adds user-defined
@@ -106,7 +116,7 @@ for "de" also apply to "de-CH"), a later layer wins for the same
 exception word, the same pattern letters and the limits, and keeps the
 entries of the earlier layers it doesn't redefine; `Replace` drops the
 built-in patterns and the earlier layers.
-For debugging, `weasyprint.HyphenateWord(word, lang, opts)` returns how
+For debugging, `shiplap.HyphenateWord(word, lang, opts)` returns how
 `hyphens: auto` hyphenates a word with these options: the positions
 (character offsets), the hyphenated word ("Sil-ben-tren-nung"), the
 patterns used, the limits of `hyphenate-limit-chars: auto` and whether
@@ -143,17 +153,17 @@ the metadata before writing:
   like WeasyPrint's `finisher` argument:
 
   ```go
-  opts.Finisher = func(d *weasyprint.Document, f *weasyprint.PDFFile) {
-  	f.Catalog()["PageLayout"] = weasyprint.PDFName("TwoColumnRight")
+  opts.Finisher = func(d *shiplap.Document, f *shiplap.PDFFile) {
+  	f.Catalog()["PageLayout"] = shiplap.PDFName("TwoColumnRight")
   }
   ```
 
 The PDF options of the command line are in `Options.PDFOptions`
 (embedded, so `opts.Variant = "pdf/a-3b"`, `opts.Tags = true`,
-`opts.Attachments = []weasyprint.Attachment{{URL: "data.xml",
+`opts.Attachments = []shiplap.Attachment{{URL: "data.xml",
 Relationship: "Data"}}`…), plus `Zoom`. A custom `URLFetcher` can be set
 on `HTML` to control how stylesheets, images and fonts are loaded;
-`weasyprint.NewURLFetcher(weasyprint.FetcherOptions{...})` returns the
+`shiplap.NewURLFetcher(shiplap.FetcherOptions{...})` returns the
 default fetcher with a timeout, allowed protocols, redirects, HTTP error
 handling and a cache folder. A `ResourceFetcher` (`HTML.ResourceFetcher`,
 `HTMLFromURLWithFetcher`, `CSSFromURLWithFetcher`,
@@ -182,7 +192,7 @@ Measured on 39 test documents (1 to 79 pages, text, tables, columns,
 flex, footnotes, SVG, many scripts and fonts) against WeasyPrint 70.0 on
 the same machine:
 
-| | WeasyPrint | WeasyPrint-Go | Speed-up (median) |
+| | WeasyPrint | Shiplap | Speed-up (median) |
 | --- | --- | --- | --- |
 | CLI, one process per document | 47.3 s | 4.5 s | 11× |
 | Library, warm process | 12.4 s | 1.7 s | 6× |
@@ -583,7 +593,7 @@ text gets an italic correction, like LaTeX's automatic `\/` after
 the outline), so that "(*leaf*)" does not run into the parenthesis; not
 before a period or a comma, and only where the line has room.
 
-`-weasyprint-go-last-line-fit: auto` (an extension, inherited, `none` by
+`-shiplap-last-line-fit: auto` (an extension, inherited, `none` by
 default) sets the last line of justified paragraphs with half the
 stretching of the line before it (at most the normal stretch of a
 space), or justifies it when it is nearly full, like e-TeX's
@@ -597,7 +607,7 @@ it. German boundaries come from autotype's ligature patterns, English
 ones from a short list of compounds and suffixes.
 
 Optical margin alignment is an extension:
-`-weasyprint-go-margin-protrusion: auto` (inherited, `none` by default)
+`-shiplap-margin-protrusion: auto` (inherited, `none` by default)
 makes the characters at the edges of each line protrude into the
 margins, like pdfTeX's character protrusion as set up by microtype:
 hyphens and punctuation most, quotes and dashes half their width, some
@@ -817,8 +827,8 @@ reproduced:
 
 | Package | Role | WeasyPrint equivalent |
 | --- | --- | --- |
-| `weasyprint` (root) | Public API, stylesheet collection, presentational hints | `__init__.py`, `html.py` |
-| `cmd/weasyprint` | Command line tool | `__main__.py` |
+| `shiplap` (root) | Public API, stylesheet collection, presentational hints | `__init__.py`, `html.py` |
+| `cmd/shiplap` | Command line tool | `__main__.py` |
 | `internal/html` | HTML tokenizer and tree builder | html5lib |
 | `internal/css` | Tokenizer, parser, selectors, cascade, computed values, counter styles, UA stylesheet | `css/`, tinycss2, cssselect2 |
 | `internal/fonts` | OpenType parsing, system font library and matching, TrueType/CFF subsetting | fontconfig, fontTools |
@@ -840,8 +850,8 @@ go test ./...
 go vet ./... && golangci-lint run ./...    # both pass with their default checks
 go test -run '^$' -bench . -benchtime 3x   # speed of images and line breaking
 go test -race -run 'Prefetch|Deterministic|Concurrent' . ./internal/images ./internal/otl
-WEASYPRINT_GO_DEBUG=1 weasyprint doc.html out.pdf   # dump the laid-out box tree
-WEASYPRINT_GO_CPUPROFILE=cpu.prof weasyprint doc.html out.pdf
+SHIPLAP_DEBUG=1 shiplap doc.html out.pdf   # dump the laid-out box tree
+SHIPLAP_CPUPROFILE=cpu.prof shiplap doc.html out.pdf
 ```
 
 ### Fuzzing
@@ -873,14 +883,14 @@ errors instead of panicking.
 `tools/wpdrawtests` runs the 667 drawing tests of WeasyPrint's own test
 suite (`tests/draw` of the WeasyPrint 70 source distribution) with this
 engine, rasterizing with Poppler instead of Ghostscript. With
-`WPGO_COMPARE=1`, each page is compared with WeasyPrint's own rendering
+`SHIPLAP_COMPARE=1`, each page is compared with WeasyPrint's own rendering
 (both rasterized the same way) instead of the expected pixels, and both
 images are written to `tests/draw/results`:
 
 ```sh
 go build -o /tmp/wpdraw ./tools/wpdrawtests
 cd weasyprint-70.0
-WPGO_COMPARE=1 WPGO_BIN=/tmp/wpdraw PYTHONPATH=/path/to/weasyprint-go/tools/wpdrawtests \
+SHIPLAP_COMPARE=1 SHIPLAP_BIN=/tmp/wpdraw PYTHONPATH=/path/to/shiplap/tools/wpdrawtests \
   pytest -p plugin tests/draw -q -p no:cacheprovider
 ```
 
@@ -907,20 +917,20 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/web-platform-
 git -C ../wpt sparse-checkout set css/css-page css/css-break css/CSS2 css/css-flexbox \
     css/css-text css/css-sizing css/css-images css/css-multicol css/support css/reference fonts images
 go run ./tools/wptrun -wpt ../wpt -results results.txt \
-    -expect tools/wptrun/expectations/weasyprint-go.txt   # report fixed and regressed tests
+    -expect tools/wptrun/expectations/shiplap.txt   # report fixed and regressed tests
 go run ./tools/wptrun -wpt ../wpt -dirs css/css-flexbox -save-failures /tmp/failures
 go run ./tools/wptrun -wpt ../wpt -engine weasyprint -results weasyprint.txt
 ```
 
 `tools/wptrun/expectations` holds the results of both engines (the WPT
 revision is in their first line); after fixing a bug, refresh
-`weasyprint-go.txt` with `-expect ... -update` (which only changes the
+`shiplap.txt` with `-expect ... -update` (which only changes the
 tests run).
 
 Results with WPT 53fe64f3 (December 2026), WeasyPrint 70.0, tests
 needing JavaScript excluded (757):
 
-| Directory | Tests | WeasyPrint-Go | WeasyPrint | Only Go passes | Only WeasyPrint passes |
+| Directory | Tests | Shiplap | WeasyPrint | Only Go passes | Only WeasyPrint passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `css/CSS2` | 5933 | 4656 (78%) | 4472 (75%) | 213 | 29 |
 | `css/css-break` | 1191 | 246 (21%) | 171 (14%) | 95 | 20 |

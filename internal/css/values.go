@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
 )
 
 // Value is a specified or computed CSS value.

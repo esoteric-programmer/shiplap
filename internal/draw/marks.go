@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/images"
 )
 
 // pageBleed returns the bleed of a page (top, right, bottom, left) in px;

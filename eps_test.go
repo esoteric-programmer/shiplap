@@ -1,11 +1,11 @@
-package weasyprint
+package shiplap
 
 import (
 	"bytes"
 	"encoding/base64"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
 )
 
 func TestEPSImage(t *testing.T) {

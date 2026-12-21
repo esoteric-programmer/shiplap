@@ -1,6 +1,6 @@
 // Command wpdrawtests renders an HTML file like WeasyPrint's test suite
 // does (with its user agent stylesheet), for tools/wpdrawtests/plugin.py,
-// which runs WeasyPrint's drawing tests with WeasyPrint-Go.
+// which runs WeasyPrint's drawing tests with Shiplap.
 //
 //	wpdrawtests -ua tests_ua.css input.html output.pdf
 package main
@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"os"
 
-	weasyprint "github.com/esoteric-programmer/weasyprint-go"
+	"github.com/esoteric-programmer/shiplap"
 )
 
 func main() {
@@ -20,14 +20,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: wpdrawtests [-ua file.css] input.html output.pdf")
 		os.Exit(2)
 	}
-	h, err := weasyprint.HTMLFromFile(flag.Arg(0))
+	h, err := shiplap.HTMLFromFile(flag.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	opts := &weasyprint.Options{Warn: func(string) {}}
+	opts := &shiplap.Options{Warn: func(string) {}}
 	if *ua != "" {
-		if opts.UserAgentStylesheet, err = weasyprint.CSSFromFile(*ua); err != nil {
+		if opts.UserAgentStylesheet, err = shiplap.CSSFromFile(*ua); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

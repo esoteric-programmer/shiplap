@@ -766,7 +766,7 @@ func (in *Interp) registerCore() {
 	// "systemdict /languagelevel get 2 ge").
 	in.systemdict.PutS("languagelevel", Int(3))
 	in.systemdict.PutS("version", String([]byte("3010")))
-	in.systemdict.PutS("product", String([]byte("weasyprint-go")))
+	in.systemdict.PutS("product", String([]byte("shiplap")))
 	in.systemdict.PutS("revision", Int(1))
 	in.systemdict.PutS("serialnumber", Int(0))
 	global := false

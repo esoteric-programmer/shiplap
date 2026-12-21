@@ -1,17 +1,18 @@
-// Package weasyprint converts HTML and CSS documents to PDF.
+// Package shiplap converts HTML and CSS documents to PDF.
 //
-// It is a Go reimplementation of WeasyPrint (https://weasyprint.org/), a
-// visual rendering engine for HTML and CSS that can export to PDF. It
+// Shiplap (Styled HTML Into PDF, Layout And Pagination) is a visual
+// rendering engine for HTML and CSS, compatible with WeasyPrint
+// (https://weasyprint.org/), where it started as a reimplementation. It
 // supports CSS paged media (page sizes, margins, headers and footers,
 // counters, named pages, page breaks), floats, tables, flexbox, positioned
 // elements, web fonts, images, links, bookmarks and metadata.
 //
 // Typical usage:
 //
-//	doc, err := weasyprint.HTMLFromFile("report.html")
+//	doc, err := shiplap.HTMLFromFile("report.html")
 //	if err != nil { ... }
 //	err = doc.WritePDFFile("report.pdf", nil)
-package weasyprint
+package shiplap
 
 import (
 	"bytes"
@@ -21,18 +22,18 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/draw"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
-	"github.com/esoteric-programmer/weasyprint-go/internal/hyphen"
-	"github.com/esoteric-programmer/weasyprint-go/internal/images"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/text"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/draw"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/hyphen"
+	"github.com/esoteric-programmer/shiplap/internal/images"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/text"
 )
 
-// Version is the version of WeasyPrint-Go.
+// Version is the version of Shiplap.
 const Version = "0.1.0"
 
 // URLFetcher fetches resources. It receives an absolute URL and returns
@@ -586,7 +587,7 @@ var repanic = false
 func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("SHIPLAP_DEBUG") != "" {
 				panic(r)
 			}
 			doc, err = nil, fmt.Errorf("weasyprint: internal error: %v", r)
@@ -707,7 +708,7 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 	}
 	// The fonts of the @font-face rules of SVG images (drawn later).
 	loadFontFaces(lib, svgFontFaces(pages, imgs), fetcher, warn)
-	if os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+	if os.Getenv("SHIPLAP_DEBUG") != "" {
 		for i, p := range pages {
 			fmt.Fprintf(os.Stderr, "=== page %d (%.1fx%.1f)\n", i+1, p.Width, p.Height)
 			layout.Dump(os.Stderr, p.Box, 0)
@@ -826,7 +827,7 @@ func loadFontFaces(lib *fonts.Library, faces []*css.FontFaceRule, f fetch.Fetche
 func (d *Document) WritePDF(w io.Writer) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("SHIPLAP_DEBUG") != "" {
 				panic(r)
 			}
 			err = fmt.Errorf("weasyprint: internal error while drawing: %v", r)
@@ -840,7 +841,7 @@ func (d *Document) WritePDF(w io.Writer) (err error) {
 func (d *Document) WritePDFWithOptions(w io.Writer, o PDFOptions) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if repanic || os.Getenv("WEASYPRINT_GO_DEBUG") != "" {
+			if repanic || os.Getenv("SHIPLAP_DEBUG") != "" {
 				panic(r)
 			}
 			err = fmt.Errorf("weasyprint: internal error while drawing: %v", r)

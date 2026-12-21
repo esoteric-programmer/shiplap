@@ -3,7 +3,7 @@ package draw
 import (
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // clipBorderSegment clips to one side of a border, and for dotted and

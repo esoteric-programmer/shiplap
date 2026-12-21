@@ -1,7 +1,7 @@
 package css
 
 import (
-	"github.com/esoteric-programmer/weasyprint-go/internal/html"
+	"github.com/esoteric-programmer/shiplap/internal/html"
 )
 
 // Style is a set of computed values.

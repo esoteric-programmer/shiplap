@@ -3,7 +3,7 @@ package layout
 import (
 	"math"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/css"
 )
 
 func isMulticol(b *Box) bool {

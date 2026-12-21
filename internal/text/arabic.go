@@ -1,9 +1,9 @@
 package text
 
 import (
-	"github.com/esoteric-programmer/weasyprint-go/internal/bidi"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
-	"github.com/esoteric-programmer/weasyprint-go/internal/otl"
+	"github.com/esoteric-programmer/shiplap/internal/bidi"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/otl"
 )
 
 // Joining forms.

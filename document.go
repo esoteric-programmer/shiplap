@@ -1,12 +1,12 @@
-package weasyprint
+package shiplap
 
 import (
 	"errors"
 	"sort"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/draw"
-	"github.com/esoteric-programmer/weasyprint-go/internal/layout"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/draw"
+	"github.com/esoteric-programmer/shiplap/internal/layout"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // Page is a rendered page. Positions and sizes are in CSS pixels (1/96

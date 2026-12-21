@@ -450,7 +450,7 @@ var familyAliases = map[string][]string{
 // fontConfig returns the system fontconfig rules, or nil.
 func (l *Library) fontConfig() *FontConfig {
 	l.fcOnce.Do(func() {
-		if os.Getenv("WEASYPRINT_GO_FONTCONFIG") != "0" {
+		if os.Getenv("SHIPLAP_FONTCONFIG") != "0" {
 			l.fc = LoadFontConfig()
 		}
 	})

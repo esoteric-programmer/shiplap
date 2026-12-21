@@ -1,5 +1,5 @@
 // Command wptrun runs the reftests of web-platform-tests
-// (https://github.com/web-platform-tests/wpt) with WeasyPrint-Go or
+// (https://github.com/web-platform-tests/wpt) with Shiplap or
 // WeasyPrint, and compares the results with an expectations file.
 //
 // A reftest is a page with <link rel=match href=ref> (or rel=mismatch):
@@ -24,7 +24,7 @@
 // which the test and its references give separately).
 //
 // XHTML tests (most of CSS 2.1) are parsed as XML by browsers, but as HTML
-// by WeasyPrint and WeasyPrint-Go: CDATA sections around style sheets
+// by WeasyPrint and Shiplap: CDATA sections around style sheets
 // and self-closing elements would break them. By default the server
 // converts them to equivalent HTML (-xhtml raw serves them unchanged).
 //
@@ -35,7 +35,7 @@
 // Usage:
 //
 //	go run ./tools/wptrun -wpt ../wpt -dirs css/css-flexbox,css/css-page \
-//	    -results results.txt -expect tools/wptrun/expectations/weasyprint-go.txt
+//	    -results results.txt -expect tools/wptrun/expectations/shiplap.txt
 package main
 
 import (
@@ -758,8 +758,8 @@ func main() {
 	wpt := flag.String("wpt", "", "root of a web-platform-tests checkout")
 	dirs := flag.String("dirs", "css/css-page,css/css-break,css/CSS2,css/css-flexbox,css/css-text,css/css-sizing,css/css-images,css/css-multicol",
 		"comma-separated directories (or test files) to run, from the WPT root")
-	engineName := flag.String("engine", "weasyprint-go", "engine: weasyprint-go or weasyprint")
-	bin := flag.String("bin", "", "command of the engine (default: weasyprint-go builds ./cmd/weasyprint; weasyprint runs\nWeasyPrint's Python module in worker processes)")
+	engineName := flag.String("engine", "shiplap", "engine: shiplap or weasyprint")
+	bin := flag.String("bin", "", "command of the engine (default: shiplap builds ./cmd/shiplap; weasyprint runs\nWeasyPrint's Python module in worker processes)")
 	jobs := flag.Int("j", 0, "parallel renderings (default: number of CPUs)")
 	timeout := flag.Duration("timeout", 60*time.Second, "timeout of a rendering")
 	resultsFile := flag.String("results", "", "write the results to this file")
@@ -788,12 +788,12 @@ func main() {
 	switch {
 	case *bin != "":
 		eng.command = strings.Fields(*bin)
-	case *engineName == "weasyprint-go":
-		exe := filepath.Join(tmp, "weasyprint-go")
-		build := exec.Command("go", "build", "-o", exe, "./cmd/weasyprint")
+	case *engineName == "shiplap":
+		exe := filepath.Join(tmp, "shiplap")
+		build := exec.Command("go", "build", "-o", exe, "./cmd/shiplap")
 		build.Stderr = os.Stderr
 		if err := build.Run(); err != nil {
-			fatal(fmt.Errorf("building ./cmd/weasyprint (run from the repository root, or use -bin): %w", err))
+			fatal(fmt.Errorf("building ./cmd/shiplap (run from the repository root, or use -bin): %w", err))
 		}
 		eng.command = []string{exe}
 	case *engineName == "weasyprint":

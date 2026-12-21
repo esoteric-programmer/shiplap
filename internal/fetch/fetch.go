@@ -32,7 +32,7 @@ type Result struct {
 type Fetcher func(url string) (*Result, error)
 
 // UserAgent is sent with HTTP requests.
-const UserAgent = "WeasyPrint-Go (https://github.com/esoteric-programmer/weasyprint-go)"
+const UserAgent = "Shiplap (https://github.com/esoteric-programmer/shiplap)"
 
 // Timeout for HTTP requests.
 var Timeout = 10 * time.Second

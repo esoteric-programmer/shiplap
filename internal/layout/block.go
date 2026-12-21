@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/css"
 )
 
 // nextPage describes a forced break after some content.

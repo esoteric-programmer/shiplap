@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
 )
 
 // Pango itemizes text by script and asks fontconfig for fonts sorted for

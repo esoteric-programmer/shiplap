@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/fonts"
+	"github.com/esoteric-programmer/shiplap/internal/fonts"
 )
 
 // TestHarfBuzzCompare compares shaping results with HarfBuzz's, produced

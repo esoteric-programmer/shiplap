@@ -1,4 +1,4 @@
-package weasyprint
+package shiplap
 
 import (
 	"errors"
@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/css"
-	"github.com/esoteric-programmer/weasyprint-go/internal/draw"
-	"github.com/esoteric-programmer/weasyprint-go/internal/fetch"
-	"github.com/esoteric-programmer/weasyprint-go/internal/pdf"
+	"github.com/esoteric-programmer/shiplap/internal/css"
+	"github.com/esoteric-programmer/shiplap/internal/draw"
+	"github.com/esoteric-programmer/shiplap/internal/fetch"
+	"github.com/esoteric-programmer/shiplap/internal/pdf"
 )
 
 // PDFOptions control the PDF file, like the PDF options of WeasyPrint's
@@ -163,7 +163,7 @@ func (d *Document) pdfDrawOptions(o *PDFOptions) (draw.Options, error) {
 	do := draw.Options{
 		Compress:         d.compress,
 		CompressionLevel: o.CompressionLevel,
-		Producer:         "WeasyPrint-Go " + Version,
+		Producer:         "Shiplap " + Version,
 		Metadata: draw.Metadata{
 			Title: m.Title, Authors: m.Authors, Description: m.Description, Keywords: m.Keywords,
 			Generator: m.Generator, Created: m.Created, Modified: m.Modified, Lang: m.Lang,

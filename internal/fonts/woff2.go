@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/esoteric-programmer/weasyprint-go/internal/brotli"
+	"github.com/esoteric-programmer/shiplap/internal/brotli"
 )
 
 // WOFF2 (https://www.w3.org/TR/WOFF2/) fonts are converted back to sfnt
