@@ -95,7 +95,7 @@ func NewLibrary() *Library {
 func DefaultFontDirs() []string {
 	var dirs []string
 	home, _ := os.UserHomeDir()
-	if p := os.Getenv("WEASYPRINT_FONT_PATH"); p != "" {
+	if p := os.Getenv("SHIPLAP_FONT_PATH"); p != "" {
 		dirs = append(dirs, filepath.SplitList(p)...)
 	}
 	switch runtime.GOOS {
