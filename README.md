@@ -568,6 +568,27 @@ for the whole document. Pretty line breaking counts the stretch and shrink of th
 glyphs. (12 reftests of justification fail because of it, their
 references being drawn with word spacing only.)
 
+When a page ends inside such a paragraph, its lines from the top of the
+page are broken again (an automatic `\looseness`): one line shorter so
+that the paragraph ends on the page, or one line longer so that enough
+lines go to the next page, rather than moving a line to the next page
+for `widows` or `orphans` and leaving a gap; and, like TeX's
+`\brokenpenalty`, so that the page does not end with a hyphen (with the
+same number of lines, or one more or less). Only lines within the
+tolerance (800) are taken.
+
+In justified text with font expansion, italic text followed by upright
+text gets an italic correction, like LaTeX's automatic `\/` after
+`\textit`: the room its last glyph takes beyond its advance (measured on
+the outline), so that "(*leaf*)" does not run into the parenthesis; not
+before a period or a comma, and only where the line has room.
+
+`-weasyprint-go-last-line-fit: auto` (an extension, inherited, `none` by
+default) sets the last line of justified paragraphs with half the
+stretching of the line before it (at most the normal stretch of a
+space), or justifies it when it is nearly full, like e-TeX's
+`\lastlinefit=500`; CSS sets the last line with its normal word spacing.
+
 Typographic ligatures do not span the morpheme boundaries of German and
 English words (`lang` attribute), like LaTeX's selnolig and autotype
 packages: "Auflage", "Schilfflöte", "Kaufleute", "shelfful", "selfish"

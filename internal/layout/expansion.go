@@ -84,8 +84,14 @@ func (it *lineIterator) expandLine(line *Box, extra float64, n int) float64 {
 // spaces, a sixth of an em). A last line that would then not fit (it is
 // nearly full) is justified. extra is the room left on the line. It
 // reports whether the line was changed.
+//
+// This is an extension, enabled by "-weasyprint-go-last-line-fit: auto":
+// CSS sets the last line with its normal word spacing (it is not
+// justified with text-align-last: start).
 func (it *lineIterator) fitLastLine(line *Box, extra float64, align string) bool {
-	if !it.expands() || it.fitSpacing <= 0 || extra <= 0 || it.src.Style.Kw(css.PDirection) == "rtl" {
+	st := it.src.Style
+	if st.Kw(css.PLastLineFit) != "auto" || st.Kw(css.PTextAlignAll) != "justify" || st.Kw(css.PTextJustify) == "none" ||
+		it.fitSpacing <= 0 || extra <= 0 || st.Kw(css.PDirection) == "rtl" {
 		return false
 	}
 	switch align {

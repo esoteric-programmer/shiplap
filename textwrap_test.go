@@ -548,8 +548,12 @@ func TestItalicCorrection(t *testing.T) {
 func TestLastLineFit(t *testing.T) {
 	src := `<style>p{font:12pt "DejaVu Serif";width:90mm;text-align:justify}</style><p lang=en>` +
 		strings.Repeat("Typography is the art and technique of arranging type to make written language legible. ", 3) + `</p>`
-	for _, justify := range []string{"auto", "inter-word"} {
-		doc, _ := render(t, strings.Replace(src, "justify}", "justify;text-justify:"+justify+"}", 1), nil)
+	for _, c := range []struct {
+		style string
+		fit   bool
+	}{{"", false}, {"-weasyprint-go-last-line-fit:auto", true}, {"-weasyprint-go-last-line-fit:auto;text-justify:inter-word", true},
+		{"-weasyprint-go-last-line-fit:auto;text-justify:none", false}} {
+		doc, _ := render(t, strings.Replace(src, "justify}", "justify;"+c.style+"}", 1), nil)
 		var lines []*layout.Box
 		for _, p := range doc.lpages() {
 			p.Box.Descendants(func(b *layout.Box) {
@@ -564,8 +568,8 @@ func TestLastLineFit(t *testing.T) {
 				spacing = math.Max(spacing, b.JustifySpacing)
 			}
 		})
-		if justify == "auto" && spacing <= 0 || justify == "inter-word" && spacing != 0 {
-			t.Errorf("%s: last line spacing %v", justify, spacing)
+		if (spacing > 0) != c.fit {
+			t.Errorf("%q: last line spacing %v", c.style, spacing)
 		}
 	}
 }
