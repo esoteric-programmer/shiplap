@@ -399,6 +399,16 @@ func TestFontExpansion(t *testing.T) {
 			if justify == "inter-word" && expanded != 0 {
 				t.Errorf("%s %s: %d lines expanded", justify, wrap, expanded)
 			}
+			if justify == "auto" {
+				off, _ := render(t, src, &Options{NoFontExpansion: true})
+				for _, p := range off.lpages() {
+					p.Box.Descendants(func(b *layout.Box) {
+						if b.Kind == layout.KText && b.Expansion != 0 {
+							t.Errorf("%s: expanded with NoFontExpansion", wrap)
+						}
+					})
+				}
+			}
 			lines, avail := lineWidths(doc)
 			for k, ws := range lines {
 				for i, w := range ws[:len(ws)-1] {

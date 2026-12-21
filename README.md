@@ -31,8 +31,8 @@ weasyprint --page-size "A5 landscape" flyer.html flyer.pdf
 cat doc.html | weasyprint -u ./assets/ - - > doc.pdf
 ```
 
-Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`, `--break-all-last-resort` and
-`--hyphenation`):
+Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`, `--break-all-last-resort`,
+`--no-font-expansion` and `--hyphenation`):
 
 | Option | Meaning |
 | --- | --- |
@@ -42,6 +42,7 @@ Options (the same as WeasyPrint's CLI, plus `--page-size`, `--no-font-synthesis`
 | `-e`, `--encoding ENC` | Input character encoding |
 | `-p`, `--presentational-hints` | Follow HTML presentational hints (`align`, `bgcolor`, `width`…) |
 | `--break-all-last-resort` | With `word-break: break-all`, break words only when no space or hyphenation point fits in a line, like WeasyPrint (browsers and CSS Text 3 fill lines greedily); not in WeasyPrint |
+| `--no-font-expansion` | Justify lines with their spaces only, without expanding or compressing glyphs, like browsers and WeasyPrint (as `text-justify: inter-word` does); not in WeasyPrint |
 | `--no-font-synthesis` | Do not synthesize bold and oblique for fonts lacking them, whatever `font-synthesis` says, like WeasyPrint since version 53 (small caps are still emulated); not in WeasyPrint |
 | `--page-size SIZE` | Page size of all pages, overriding the document's CSS: a CSS `size` value such as `A4`, `A5 landscape`, `letter`, `210mm 297mm` (not in WeasyPrint, where `-s` with `@page { size: … }` does the same) |
 | `--hyphenation-patterns LANG=FILE` | Hyphenation patterns added to the built-in ones of a language (user patterns win for the same letters): a TeX file with `\patterns{…}` (and `\hyphenation{…}`), a Hunspell `.dic` file or a pattern list (may be repeated: later files win) |
@@ -562,7 +563,8 @@ are scaled horizontally by up to 2%, sharing the adjustment of the line
 with the spaces, so that word spaces vary less. CSS Text 3 lets
 justification use "glyph compression" with `text-justify: auto`;
 `text-justify: inter-word` only changes the spaces, like browsers and
-WeasyPrint. Pretty line breaking counts the stretch and shrink of the
+WeasyPrint, and `--no-font-expansion` (`Options.NoFontExpansion`) does so
+for the whole document. Pretty line breaking counts the stretch and shrink of the
 glyphs. (12 reftests of justification fail because of it, their
 references being drawn with word spacing only.)
 

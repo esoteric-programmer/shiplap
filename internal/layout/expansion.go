@@ -16,7 +16,8 @@ import (
 // glyphs together, the glyphs never going beyond their limit; the spaces
 // take the rest. Spaces are not scaled, and lines without spaces are not
 // justified. CSS Text 3 lets justification use "glyph compression" when
-// text-justify is auto; text-justify: inter-word keeps the glyphs.
+// text-justify is auto; text-justify: inter-word keeps the glyphs, and so
+// does Context.NoFontExpansion everywhere.
 //
 // Line breaking (pretty.go) counts the glyphs' stretch and shrink in the
 // adjustment ratio of justified lines, so that lines can be a little
@@ -27,7 +28,7 @@ const maxExpansion = 0.02
 // expands reports whether the lines of the paragraph expand their glyphs.
 func (it *lineIterator) expands() bool {
 	st := it.src.Style
-	return st.Kw(css.PTextAlignAll) == "justify" && st.Kw(css.PTextJustify) == "auto"
+	return !it.c.NoFontExpansion && st.Kw(css.PTextAlignAll) == "justify" && st.Kw(css.PTextJustify) == "auto"
 }
 
 // expansionCapacity returns how much the glyphs of a line of the given

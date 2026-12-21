@@ -265,6 +265,10 @@ type Options struct {
 	// when no space or hyphenation point fits in a line, like WeasyPrint
 	// (CSS Text 3 and browsers make these ordinary break opportunities).
 	BreakAllLastResort bool
+	// NoFontExpansion keeps the glyphs of justified lines at their
+	// width: only the spaces are stretched, like browsers and WeasyPrint
+	// (as text-justify: inter-word does).
+	NoFontExpansion bool
 	// Uncompressed disables PDF stream compression.
 	Uncompressed bool
 	// Warn receives warnings (unsupported CSS, missing resources...).
@@ -682,6 +686,7 @@ func (h *HTML) Render(opts *Options) (doc *Document, err error) {
 		ctx.Hyphenation = hyphen.Source(opts.Hyphenation)
 		ctx.Hyphens = hyphens
 		ctx.BreakAllLastResort = opts.BreakAllLastResort
+		ctx.NoFontExpansion = opts.NoFontExpansion
 		return ctx
 	}
 	ctx := newContext()

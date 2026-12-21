@@ -42,10 +42,13 @@ type Context struct {
 	// BreakAllLastResort makes break-all breaks emergency breaks, used
 	// only when nothing else fits (like WeasyPrint).
 	BreakAllLastResort bool
-	R                  *css.Resolver
-	Images             *images.Cache
-	Builder            *Builder
-	Warn               func(string)
+	// NoFontExpansion disables the font expansion of justified lines
+	// (expansion.go).
+	NoFontExpansion bool
+	R               *css.Resolver
+	Images          *images.Cache
+	Builder         *Builder
+	Warn            func(string)
 	// DefaultPageSize is the page size used when @page size is auto
 	// (A4 if zero).
 	DefaultPageSize [2]float64
