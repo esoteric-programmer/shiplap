@@ -573,3 +573,38 @@ func TestLastLineFit(t *testing.T) {
 		}
 	}
 }
+
+func TestPrettyLinesFit(t *testing.T) {
+	// No line of a pretty paragraph runs out of the box, the last one
+	// included: lines are measured with room for shrinking spaces, which
+	// a last line does not do.
+	texts := []string{
+		"Der Jahresabschlussbericht der Gesellschaft zeigt, dass die Auflage im vergangenen Geschäftsjahr erheblich gestiegen ist und die Kaufleute die Berechnungen sorgfältig geprüft haben.",
+		"Typography is the art and technique of arranging type to make written language legible, readable and appealing when displayed, with care for every line.",
+	}
+	for _, text := range texts {
+		for _, align := range []string{"justify", "left"} {
+			for w := 40; w <= 160; w += 2 {
+				src := `<style>p{font:11pt "DejaVu Serif";margin:0;hyphens:auto;width:` + strconv.Itoa(w) + `mm;text-align:` + align + `;text-wrap-style:pretty}</style><p lang=de>` + text + `</p>`
+				doc, _ := render(t, src, nil)
+				avail := float64(w) * 96 / 25.4
+				for _, p := range doc.lpages() {
+					p.Box.Descendants(func(l *layout.Box) {
+						if l.Kind != layout.KLine {
+							return
+						}
+						right := l.X
+						l.Descendants(func(b *layout.Box) {
+							if b.Kind == layout.KText {
+								right = math.Max(right, b.X+b.W)
+							}
+						})
+						if right-l.X > avail+0.05 {
+							t.Errorf("%s %dmm: line of %.2f in %.2f", align, w, right-l.X, avail)
+						}
+					})
+				}
+			}
+		}
+	}
+}

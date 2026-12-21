@@ -62,6 +62,7 @@ type kpState struct {
 	score float64
 	prev  *kpState
 	cand  breakCand // the line ending at key.pos
+	final bool      // the last line of the paragraph
 }
 
 // kpPlan is the chosen breaks of the rest of a paragraph.
@@ -74,7 +75,8 @@ type kpPlan struct {
 
 type kpLine struct {
 	cand  breakCand
-	index int // line number from the start of the plan
+	index int  // line number from the start of the plan
+	final bool // the last line, which ends the paragraph
 }
 
 type kpHeap []*kpState
@@ -110,7 +112,9 @@ func (it *lineIterator) planned(start linePos, indent, avail, y float64) (breakC
 		it.plan = it.c.kpPlans[it.kpCacheKey()]
 	}
 	if p := it.plan; p != nil {
-		if l, ok := p.lines[encodePos(start)]; ok && p.avail == avail &&
+		// (A planned last line is only laid out when the rest of the
+		// paragraph fits: otherwise the plan is wrong.)
+		if l, ok := p.lines[encodePos(start)]; ok && !l.final && p.avail == avail &&
 			(l.index == 0 && indent == p.indent0 || l.index > 0 && indent == 0) &&
 			// The place on the page must be the assumed one for the
 			// rating of a hyphen at the end of the page.
@@ -211,7 +215,7 @@ func (it *lineIterator) planFrom(start linePos, indent, avail float64, pageLast 
 		pos := start
 		for i := len(chain) - 1; i >= 0; i-- {
 			s := chain[i]
-			p.lines[encodePos(pos)] = kpLine{s.cand, len(chain) - 1 - i}
+			p.lines[encodePos(pos)] = kpLine{s.cand, len(chain) - 1 - i, s.final}
 			pos = decodePos(s.key.pos)
 		}
 		return p
@@ -268,7 +272,13 @@ func (it *lineIterator) kpRunWith(start linePos, indent, avail float64, pageLast
 			ind, lineAvail = indent, avail-indent
 		}
 		cands, end, last := it.measureEnd(pos, ind, avail+it.shrinkRoom(avail))
-		if last && o.anchor < 0 && (o.target == 0 || s.key.line+1 == o.target) {
+		// The candidates are measured with room for shrinking spaces,
+		// which a last line does not do: it must fit the line as it is.
+		fits, fend := last, end
+		if last && it.shrinkRoom(avail) > 0 {
+			_, fend, fits = it.measureEnd(pos, ind, avail)
+		}
+		if fits && o.anchor < 0 && (o.target == 0 || s.key.line+1 == o.target) {
 			// The rest fits on this line: the last line only costs when
 			// it is very short, or after a hyphenated line.
 			d := 0.0
@@ -281,7 +291,7 @@ func (it *lineIterator) kpRunWith(start linePos, indent, avail float64, pageLast
 				// word.
 				single := true
 				for _, c := range cands {
-					if !c.hyphen && c.pos != end {
+					if !c.hyphen && c.pos.less(fend) {
 						single = false
 					}
 				}
@@ -291,7 +301,7 @@ func (it *lineIterator) kpRunWith(start linePos, indent, avail float64, pageLast
 			}
 			if total := s.score + d; total < bestScore {
 				bestScore = total
-				best = &kpState{key: kpKey{pos: encodePos(end)}, score: total, prev: s, cand: breakCand{pos: end}}
+				best = &kpState{key: kpKey{pos: encodePos(fend)}, score: total, prev: s, cand: breakCand{pos: fend}, final: true}
 			}
 		}
 		cands = it.fitting(cands, lineAvail, end)
@@ -501,7 +511,7 @@ func (it *lineIterator) planSegment(p *kpPlan, ps pageStart, pageLast, target, a
 		pos := ps.pos
 		idx := 0
 		for i := len(seg) - 1; i >= 0; i-- {
-			np.lines[encodePos(pos)] = kpLine{seg[i].cand, idx}
+			np.lines[encodePos(pos)] = kpLine{seg[i].cand, idx, seg[i].final}
 			idx++
 			pos = it.skipSpacesAt(seg[i].cand.pos)
 		}
@@ -516,7 +526,7 @@ func (it *lineIterator) planSegment(p *kpPlan, ps pageStart, pageLast, target, a
 			if !ok {
 				break
 			}
-			np.lines[encodePos(pos)] = kpLine{l.cand, idx}
+			np.lines[encodePos(pos)] = kpLine{l.cand, idx, l.final}
 			idx++
 			pos = it.skipSpacesAt(l.cand.pos)
 		}
